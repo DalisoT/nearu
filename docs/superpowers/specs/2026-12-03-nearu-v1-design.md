@@ -69,7 +69,7 @@ These are written down so the scope does not drift. Anything here belongs in the
 | Native app | PWA ships weeks earlier and covers the Android-first market. Wrap later if needed. |
 | Owner accounts / dashboards | The claim-and-edit token flow covers v1. Real accounts are v1.5. |
 | In-app chat | WhatsApp already does this, for free, with both parties real numbers. |
-| Cities other than Lusaka | Seed one city properly. Expansion is a copy of the pipeline, not a redesign. |
+| Cities outside Greater Lusaka | Seed one metro area properly (Lusaka city, Kabulonga, Kafue, Chongwe). Expansion is a copy of the pipeline, not a redesign. |
 | Subscriptions / ads / sponsored slots | Monetization is post-traction. |
 | Availability calendars | Only needed for bookable verticals. |
 | iOS-specific tuning | The PWA will work on iOS; it will not be tuned for it. |
@@ -120,7 +120,7 @@ Job to be done: "Let people find me, and let me keep my own details correct."
 
 Plus a generic **Other** bucket so no owner is ever told "your category doesn't exist".
 
-**All ten are supported by the schema and shown in the filter bar from launch.** What is staggered is *seeding depth* — see section 11.2. A category with three listings is honest, but a category with zero entries is invisible.
+**All ten are supported by the schema and shown in the filter bar from launch.** What is staggered is *seeding depth* — see section 11.2. A category with three listings is honest and useful. A category with zero listings is not hidden: it shows "No listings here yet — are you the owner? Claim this spot." A zero-result category is the cheapest possible source of the next suppliers, so it stays visible from day one rather than waiting for stock.
 
 ### 5.2 The user loop
 
