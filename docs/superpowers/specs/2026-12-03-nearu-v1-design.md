@@ -282,12 +282,28 @@ Deep links use the free wa.me form (number plus encoded text) for: WhatsApp owne
 | Storage | Supabase Storage | Photos, video, posters |
 | Analytics | First-party: click-through redirects plus a small event table | No third-party SDK; keeps data cost and privacy exposure low |
 
-### 8.1 Deployment requirements (known-good recipe)
+### 8.1 Deployment requirements (proven recipe, reused verbatim from fciaz.git and manovalabs-site.git)
 
-- wrangler.jsonc, open-next.config.ts, and .npmrc with legacy-peer-deps=true are committed.
-- devDependencies: @opennextjs/cloudflare and wrangler.
-- Deploy script uses --dangerouslyUseUnsupportedNextVersion.
-- NEXT_PUBLIC_SITE_URL is set **before the first build** (it is baked into metadata and OG tags).
+- These files must be committed to the repo or the deploy fails:
+  - wrangler.jsonc
+  - open-next.config.ts
+  - .npmrc containing legacy-peer-deps=true
+- devDependencies must include @opennextjs/cloudflare and wrangler. Installing wrangler through npx at deploy time puts it in a different npx cache than OpenNext, and OpenNext then throws ERR_MODULE_NOT_FOUND on import of wrangler. Cloudflare runs a clean install, so committing both as devDependencies is the fix.
+- scripts.deploy runs the OpenNext build with --dangerouslyUseUnsupportedNextVersion, because the OpenNext whitelist only accepts Next.js majors less than two years old.
+- NEXT_PUBLIC_SITE_URL must be set **before the first build**. It is baked into metadata and OG tags at build time, not read at runtime.
+- wrangler.jsonc shape:
+
+      {
+        "name": "nearu",
+        "main": ".open-next/worker.js",
+        "compatibility_date": "<build date>",
+        "compatibility_flags": ["nodejs_compat"],
+        "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+        "observability": { "enabled": true },
+        "placement": { "mode": "smart" }
+      }
+
+- **Do not build OpenNext locally on this machine.** OpenNext prints a Windows incompatibility warning and the build has hung past 12 minutes in the optimized-production step on previous projects. Skip the local build, push, and let Cloudflare's Linux environment do it. That is the only reliable test bed for this setup.
 
 ### 8.2 Module boundaries
 
