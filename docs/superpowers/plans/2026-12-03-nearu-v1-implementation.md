@@ -6,7 +6,7 @@
 
 **Architecture:** A Next.js 15 PWA on Cloudflare Workers (OpenNext), backed by Supabase Postgres + PostGIS + Storage. MapLibre GL renders a self-hosted Protomaps PMTiles extract of Greater Lusaka, served from Cloudflare R2. Nearby search is a PostGIS ST_DWithin radius query exposed as a Postgres function; open-now filtering happens in TypeScript in the API layer so there is exactly one implementation of the hours rules. There are no end-user accounts: favourites live on the device, and owners claim a listing via a signed single-use token delivered over WhatsApp.
 
-**Tech Stack:** Next.js 15 (App Router), TypeScript, Tailwind CSS, React 19, Supabase (Postgres + PostGIS + Storage + Auth), MapLibre GL 4 + pmtiles plugin, Vitest, Playwright, Cloudflare Workers via @opennextjs/cloudflare, Cloudflare R2.
+**Tech Stack:** Next.js 15 (App Router), TypeScript, React 19, plain CSS (no Tailwind in v1), Supabase (Postgres + PostGIS + Storage + Auth), MapLibre GL 4 + pmtiles plugin, Vitest, Playwright, Cloudflare Workers via @opennextjs/cloudflare, Cloudflare R2.
 
 **Source spec:** docs/superpowers/specs/2026-12-03-nearu-v1-design.md
 
@@ -151,6 +151,10 @@ nearu/
 - Create: package.json, tsconfig.json, next.config.mjs, open-next.config.ts, wrangler.jsonc, .npmrc, .gitignore, .env.example, vitest.config.ts
 - Create: src/lib/env.ts, src/app/layout.tsx, src/app/page.tsx, src/app/globals.css
 - Test: tests/unit/env.test.ts
+
+> **AMENDMENT (plan correction, 2026-12-05).** Two things the brief cannot know.
+> 1. The repository already has a .gitignore from the design phase, and it already contains most of the rules Step 6 lists: node_modules/, .next/, out/, .wrangler/, .vercel/, .turbo/, *.log, .env, .env.local, .env*.local, .DS_Store, Thumbs.db, next-env.d.ts, *.tsbuildinfo. Do not duplicate them. Append only what is missing: tools/pmtiles.exe and *.pmtiles.
+> 2. Styling in v1 is plain CSS written into src/app/globals.css, exactly as Step 7 shows. Tailwind is not installed by this task and no later task installs it, so do not add Tailwind, a tailwind.config file, or any Tailwind dependency. The Tech Stack line above was corrected to match.
 
 **Interfaces:**
 - Consumes: nothing
