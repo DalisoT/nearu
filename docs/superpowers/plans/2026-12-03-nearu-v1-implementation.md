@@ -61,8 +61,7 @@ nearu/
 ├─ scripts/
 │  ├─ db-verify.mjs              # asserts schema + RLS are live, exits non-zero if not
 │  ├─ gen-icons.mjs              # writes public/icons/*.png with a hand-rolled PNG encoder
-│  ├─ inspect-pmtiles.mjs        # prints vector_layers of the PMTiles extract
-│  └─ fetch-style.mjs            # fetches a Protomaps style, repoints its source at our PMTiles URL
+│  └─ inspect-pmtiles.mjs        # prints vector_layers of the PMTiles extract
 ├─ supabase/
 │  └─ migrations/
 │     ├─ 202612030001_init.sql    # enums, tables, indexes, nearby_places() function
@@ -118,6 +117,7 @@ nearu/
 │     ├─ env.ts                  # zod-validated public + server env
 │     ├─ admin-auth.ts           # admin session cookie
 │     ├─ catalog.ts              # categories, price bands, attributes (static)
+│     ├─ claims.ts               # shared owner-claim update logic
 │     ├─ hours.ts                # open-now logic, presets, parse/format
 │     ├─ price.ts                # band from range, filter predicate, formatting
 │     ├─ geo.ts                  # haversine, bbox, tile maths
@@ -2668,6 +2668,10 @@ git commit -m "feat: add public read API for nearby places, listings and events"
 
 **Files:**
 - Create: scripts/inspect-pmtiles.mjs, public/styles/nearu.json
+
+> **AMENDMENT (plan correction, 2026-12-05).** Two changes to this task.
+> 1. Extract at **max-zoom 12**, not 14. Use: tools\pmtiles.exe extract https://build.protomaps.com/<planet-date>.pmtiles nearu-lusaka.pmtiles --bbox=28.05,-15.75,28.80,-15.15 --min-zoom=6 --max-zoom=12. A z14 extract of this area runs to hundreds of megabytes; z12 is a few megabytes, and that small size is what makes the offline pack in Task 18 downloadable on metered data. At z12 the basemap is coarse offline, but the place pins are our own GeoJSON and stay pin-sharp at any zoom.
+> 2. The style glyphs URL must be served by us. Download the Protomaps font ranges from https://protomaps.github.io/basemaps-assets/fonts/NotoSans-Regular/ (0-255.pbf and 256-511.pbf), upload them to R2 at nearu-tiles/fonts/NotoSans-Regular/, and keep glyphs as https://tiles.nearu.app/fonts/{fontstack}/{range}.pbf. If the fonts cannot be fetched, delete the place-labels layer from the style: it is the only layer that needs glyphs and the map still renders without it.
 - Create: scripts/pmtiles-layers.json (committed snapshot of the source-layer names)
 - Test: tests/unit/map-style.test.ts
 
@@ -2860,6 +2864,8 @@ Do not commit nearu-lusaka.pmtiles. It lives in R2 and is already covered by .gi
 
 **Files:**
 - Create: src/components/map/NearuMap.tsx, src/components/map/FilterSheet.tsx, src/components/map/PlaceList.tsx, src/components/map/HomeClient.tsx
+
+> **AMENDMENT (plan correction, 2026-12-05).** The NearuMap code above recreates the map on every filter change, because the creation effect lists places and onSelect as dependencies. Fix it before writing the file. Keep a const latest = useRef({ places, onSelect }) that a small effect updates; read latest.current.places and latest.current.onSelect inside the click handler; create the map in an effect with an empty dependency array; and add a separate effect that calls instance.setCenter([center.lng, center.lat]) when center changes. The map must be created once and must never be torn down by a filter change.
 - Modify: src/app/page.tsx, src/app/globals.css
 
 **Interfaces:**
@@ -3786,6 +3792,8 @@ git commit -m "feat: add click redirector and first-party analytics"
 - Create: src/lib/resize.ts
 - Test: tests/unit/admin-auth.test.ts
 
+> **AMENDMENT (plan correction, 2026-12-05).** The import paths in the component code above are wrong and will not resolve. PhotoUploader.tsx and PublishBar.tsx live in src/components/admin/, so they must import from "../../app/admin/(protected)/actions", not "../app/admin/(protected)/actions". EventForm.tsx must import from "../../app/admin/(protected)/events/actions". The single-level path points at src/components/app/... which does not exist.
+
 **Interfaces:**
 - Consumes: parseIntakeMessage from Task 7, createAdminClient, insertPlace, updatePlace from Task 9, bandForRange from Task 4, HOUR_PRESETS and CATEGORIES from Task 2, buildSlug from Task 6
 - Produces: server actions saveDraft(payload), publishPlace(placeId), hidePlace(placeId), uploadPhoto(placeId, formData), uploadVideo(placeId, formData), sendClaimLink(placeId), and the helper resizeImage(file, widths) and extractVideoPoster(file) in src/lib/resize.ts. The publish tool at /admin/new is the critical path and must complete a listing in under 90 seconds.
@@ -4676,7 +4684,9 @@ git commit -m "feat: add admin publish tool that turns a WhatsApp message into a
 ### Task 16: Owner claim and self-edit flow
 
 **Files:**
-- Create: src/app/claim/[token]/page.tsx, src/app/api/claim/route.ts
+- Create: src/app/claim/[token]/page.tsx, src/app/api/claim/route.ts, src/lib/claims.ts
+
+> **AMENDMENT (plan correction, 2026-12-05).** The claim server action must not fetch the site's own URL: process.env.NEXT_PUBLIC_SITE_URL points at production and the call breaks in local development. Put the update logic in a new src/lib/claims.ts exporting applyClaim(payload): Promise of { ok, slug?, error? }. src/app/api/claim/route.ts calls applyClaim and maps the result onto a NextResponse. The claim page's server action imports applyClaim directly and calls it. One implementation, two callers, no self-fetch.
 
 **Interfaces:**
 - Consumes: verifyClaimToken and hashClaimToken from Task 6, createAdminClient, getPlaceById, updatePlace from Task 9, HOUR_PRESETS from Task 3, formatPrice from Task 4
@@ -4847,6 +4857,8 @@ git commit -m "feat: add owner claim link and self-edit flow"
 
 **Files:**
 - Create: src/app/whats-on/page.tsx, src/app/admin/(protected)/events/actions.ts, src/components/admin/EventForm.tsx
+
+> **AMENDMENT (plan correction, 2026-12-05).** The What's On page code above resolves each event's place with getPlaceBySlug, but EventRow has no slug: the events table has no slug column, so every lookup resolves to an empty string and no place is ever shown. Resolve the place by id instead, using getPlaceById from src/lib/supabase/places.ts. If you want the place name in the list, fetch the places for the event ids with one in query. Do not add a slug column to events.
 - Modify: src/app/admin/(protected)/new/page.tsx
 
 **Interfaces:**
@@ -5012,6 +5024,12 @@ git commit -m "feat: add What's On page and event creation in the publish tool"
 
 **Files:**
 - Create: scripts/gen-icons.mjs, public/icons/icon-192.png, public/icons/icon-512.png, public/icons/icon-maskable-512.png, public/manifest.webmanifest, public/sw.js
+
+> **AMENDMENT (plan correction, 2026-12-05).** The offline pack is the **single PMTiles file**, not per-tile .pbf URLs. The style's source is a pmtiles:// URL, so there are no per-tile URLs to prefetch and the template "/api/tiles/{z}/{x}/{y}.pbf" in the code above is wrong. Rewrite the offline mechanism like this.
+> - OfflineMapButton posts { type: "PREFETCH_TILES", url: "<the pmtiles source url>" } to the service worker. Do not use tileUrlsForBbox for the prefetch and remove that import from the component.
+> - The service worker, on a range request for the PMTiles URL, fetches the **whole file once** with no Range header, caches it under nearu-tiles-v1, and then answers that request and every later range request with a **206 Partial Content** response built by slicing the cached bytes for the requested range. Add a small sliceRange(buffer, start, end) helper and return the Content-Range header.
+> - Keep the message name PREFETCH_TILES so tests/unit/pwa.test.ts still finds it, and keep that test's existing expectations true.
+> - The file is small because Task 11 caps the extract at zoom 12. Cached, the map renders offline over Greater Lusaka at city level, and the pins stay exact.
 - Modify: src/app/layout.tsx, src/app/globals.css
 - Test: tests/unit/pwa.test.ts
 
