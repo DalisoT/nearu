@@ -18,3 +18,8 @@ tools/pmtiles.exe
 
 node_modules_broken/
 package-lock.broken.json
+
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
