@@ -1,8 +1,8 @@
 import { notFound, redirect } from "next/navigation";
-import { priceUnitLabel } from "../../../../lib/catalog";
-import { applyClaim, findPlaceByClaimToken } from "../../../../lib/claims";
-import { DAY_ORDER, HOUR_PRESETS, formatHours, type WeekHours } from "../../../../lib/hours";
-import { formatPrice } from "../../../../lib/price";
+import { priceUnitLabel } from "../../../lib/catalog";
+import { applyClaim, findPlaceByClaimToken } from "../../../lib/claims";
+import { DAY_ORDER, HOUR_PRESETS, formatHours, type WeekHours } from "../../../lib/hours";
+import { formatPrice } from "../../../lib/price";
 
 export const dynamic = "force-dynamic";
 

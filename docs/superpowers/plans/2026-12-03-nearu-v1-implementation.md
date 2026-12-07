@@ -2467,7 +2467,9 @@ git commit -m "feat: add Supabase clients and place, media and event repositorie
 ### Task 10: Public read API
 
 **Files:**
-- Create: src/app/api/places/route.ts, src/app/api/places/[slug]/route.ts, src/app/api/events/route.ts
+- Create: src/app/api/places/route.ts, src/app/api/places/[slug]/route.ts, src/app/api/events/route.ts, src/lib/place-params.ts
+
+> **AMENDMENT (plan correction, 2026-12-05).** The brief puts parsePlaceParams inside src/app/api/places/route.ts so the test can import it. Next.js forbids a route file from exporting anything other than its HTTP methods and its route config, and the build fails with a type error on the generated route check. So parsePlaceParams and the PlaceParams interface live in a new src/lib/place-params.ts, the route imports them from there, and tests/unit/api-params.test.ts imports from ../../src/lib/place-params.
 - Test: tests/unit/api-params.test.ts
 
 **Interfaces:**

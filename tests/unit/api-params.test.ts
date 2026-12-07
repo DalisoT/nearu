@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parsePlaceParams } from "../../src/app/api/places/route";
+import { parsePlaceParams } from "../../src/lib/place-params";
 
 describe("parsePlaceParams", () => {
   it("falls back to Lusaka centre when coordinates are missing", () => {
