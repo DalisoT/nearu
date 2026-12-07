@@ -10,6 +10,7 @@ import { PriceFields } from "../../../../components/admin/PriceFields";
 import { HoursPicker } from "../../../../components/admin/HoursPicker";
 import { PhotoUploader } from "../../../../components/admin/PhotoUploader";
 import { PublishBar } from "../../../../components/admin/PublishBar";
+import { EventForm } from "../../../../components/admin/EventForm";
 import type { WeekHours } from "../../../../lib/hours";
 
 export default function NewPlacePage() {
@@ -113,6 +114,7 @@ export default function NewPlacePage() {
         <>
           <PhotoUploader placeId={placeId} />
           <PublishBar placeId={placeId} status={status} />
+          <EventForm placeId={placeId} />
         </>
       ) : (
         <p className="hint">Save the draft first, then add photos and publish.</p>
