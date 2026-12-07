@@ -2673,6 +2673,12 @@ git commit -m "feat: add public read API for nearby places, listings and events"
 **Files:**
 - Create: scripts/inspect-pmtiles.mjs, public/styles/nearu.json
 
+> **AMENDMENT (plan correction, 2026-12-05).** The Protomaps extract and the R2 bucket cannot be produced yet: this project has no Cloudflare account configured, and the planet extract is a large download. So split this task in two.
+> 1. Do now: write scripts/inspect-pmtiles.mjs, commit a provisional scripts/pmtiles-layers.json holding the Protomaps basemap schema layer names the style uses (land, water, roads, boundaries, buildings, places, pois), write public/styles/nearu.json, and write tests/unit/map-style.test.ts. The guard test then checks that the style only references source layers present in that committed list, which is a real consistency check between the style and the extract.
+> 2. Skip: the pmtiles CLI download, the planet extract, the R2 bucket creation and upload, the layer inspection that overwrites the provisional list, and the font upload. Report DONE_WITH_CONCERNS naming exactly what the owner must still run, with commands.
+> 3. The style's pmtiles source url must be a placeholder, because the R2 public host is not known yet. Use exactly: pmtiles://nearu.invalid/nearu-lusaka.pmtiles. Task 12 patches it at runtime from NEXT_PUBLIC_PMTILES_URL. The guard test must assert this exact placeholder string.
+> 4. The style's glyphs url stays as the absolute https://tiles.nearu.app/fonts/{fontstack}/{range}.pbf value. The owner uploads the two Noto Sans Regular ranges to R2 at nearu-tiles/fonts/NotoSans-Regular/ later.
+
 > **AMENDMENT (plan correction, 2026-12-05).** Two changes to this task.
 > 1. Extract at **max-zoom 12**, not 14. Use: tools\pmtiles.exe extract https://build.protomaps.com/<planet-date>.pmtiles nearu-lusaka.pmtiles --bbox=28.05,-15.75,28.80,-15.15 --min-zoom=6 --max-zoom=12. A z14 extract of this area runs to hundreds of megabytes; z12 is a few megabytes, and that small size is what makes the offline pack in Task 18 downloadable on metered data. At z12 the basemap is coarse offline, but the place pins are our own GeoJSON and stay pin-sharp at any zoom.
 > 2. The style glyphs URL must be served by us. Download the Protomaps font ranges from https://protomaps.github.io/basemaps-assets/fonts/NotoSans-Regular/ (0-255.pbf and 256-511.pbf), upload them to R2 at nearu-tiles/fonts/NotoSans-Regular/, and keep glyphs as https://tiles.nearu.app/fonts/{fontstack}/{range}.pbf. If the fonts cannot be fetched, delete the place-labels layer from the style: it is the only layer that needs glyphs and the map still renders without it.
@@ -2868,6 +2874,9 @@ Do not commit nearu-lusaka.pmtiles. It lives in R2 and is already covered by .gi
 
 **Files:**
 - Create: src/components/map/NearuMap.tsx, src/components/map/FilterSheet.tsx, src/components/map/PlaceList.tsx, src/components/map/HomeClient.tsx
+
+> **AMENDMENT (plan correction, 2026-12-05).** The map must not load /styles/nearu.json by URL. The R2 public host for the PMTiles file is not known yet, so the style ships with the placeholder source url pmtiles://nearu.invalid/nearu-lusaka.pmtiles. In NearuMap: import the style JSON directly, read NEXT_PUBLIC_PMTILES_URL, replace the placeholder with pmtiles:// followed by that host with its http scheme stripped, and pass the resulting style OBJECT to maplibregl.Map as the style option. MapLibre accepts a style object as well as a style URL. Do not fetch /styles/nearu.json at runtime.
+> The visual check at the end of this task is deferred: the basemap extract does not exist yet, so the map cannot render tiles. Verify instead that the dev server serves the page, the map container mounts, the style object is accepted, and no request is made to a placeholder host. The owner re-runs the visual check after the R2 upload.
 
 > **AMENDMENT (plan correction, 2026-12-05).** The NearuMap code above recreates the map on every filter change, because the creation effect lists places and onSelect as dependencies. Fix it before writing the file. Keep a const latest = useRef({ places, onSelect }) that a small effect updates; read latest.current.places and latest.current.onSelect inside the click handler; create the map in an effect with an empty dependency array; and add a separate effect that calls instance.setCenter([center.lng, center.lat]) when center changes. The map must be created once and must never be torn down by a filter change.
 - Modify: src/app/page.tsx, src/app/globals.css

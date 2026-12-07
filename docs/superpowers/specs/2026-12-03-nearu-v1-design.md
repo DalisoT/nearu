@@ -169,7 +169,7 @@ Deliberately flat. Ten categories share one table with a typed attribute set plu
       address_text      text                -- optional formal address if one exists
       phone             text
       whatsapp          text                -- E.164
-      price_band        enum                -- free | k1_50 | k51_150 | k151_300 | k301_500 | k500_plus
+      price_band        enum                -- unknown | free | k1_50 | k51_150 | k151_300 | k301_500 | k500_plus
       price_min         int                 -- optional exact, e.g. 150
       price_max         int                 -- optional exact, e.g. 400
       price_note        text                -- "per night", "cover charge", "entry"
@@ -201,8 +201,10 @@ Deliberately flat. Ten categories share one table with a typed attribute set plu
       id                uuid pk
       place_id          uuid fk -> places
       kind              enum                -- photo | video
-      storage_path      text
-      poster_path       text                -- for video
+      thumb_path        text                -- 400px wide
+      card_path         text                -- 800px wide
+      full_path         text                -- 1600px wide
+      poster_path       text                -- video poster frame
       width, height     int
       duration_ms       int
       sort_order        int
