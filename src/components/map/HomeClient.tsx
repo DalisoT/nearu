@@ -6,6 +6,7 @@ import type { NearbyPlace } from "../../lib/supabase/places";
 import { NearuMap } from "./NearuMap";
 import { FilterSheet, type FilterState } from "./FilterSheet";
 import { PlaceList } from "./PlaceList";
+import { OfflineMapButton } from "../OfflineMapButton";
 
 const initialFilters: FilterState = {
   categories: [],
@@ -70,6 +71,7 @@ export function HomeClient() {
       </div>
       <section className="panel">
         <h1>What&apos;s around you</h1>
+        <OfflineMapButton />
         <FilterSheet filters={filters} onChange={setFilters} />
         {loading ? <p>Loading places…</p> : null}
         {error ? <p role="alert">{error}</p> : null}
