@@ -1,6 +1,6 @@
 "use client";
 
-import { callLink, claimLink, directionsLink, shareLink, whatsappLink } from "../../lib/whatsapp";
+import { claimLink, shareLink } from "../../lib/whatsapp";
 
 interface Props {
   id: string;
@@ -12,20 +12,22 @@ interface Props {
   lng: number;
 }
 
-export function ActionBar({ id, name, slug, phone, whatsapp, lat, lng }: Props) {
+// Contact actions go through /go so the click is recorded before the redirect.
+// The redirector resolves the phone number and the coordinates server side.
+export function ActionBar({ id, name, slug, phone, whatsapp }: Props) {
   const url = typeof window === "undefined" ? "" : window.location.origin + "/p/" + slug;
-  const target = whatsapp ?? phone;
+  const contact = whatsapp ?? phone;
   return (
     <div className="action-bar">
-      {target ? (
-        <a className="action primary" href={whatsappLink(target, "Hi " + name + ", I found you on Nearu.")}>
+      {contact ? (
+        <a className="action primary" href={"/go/" + id + "?target=whatsapp"}>
           WhatsApp
         </a>
       ) : null}
       {phone ? (
-        <a className="action" href={callLink(phone)}>Call</a>
+        <a className="action" href={"/go/" + id + "?target=call"}>Call</a>
       ) : null}
-      <a className="action" href={directionsLink(lat, lng)} target="_blank" rel="noreferrer">
+      <a className="action" href={"/go/" + id + "?target=directions"} target="_blank" rel="noreferrer">
         Directions
       </a>
       <a className="action" href={shareLink(url, name + " on Nearu")}>Share</a>
