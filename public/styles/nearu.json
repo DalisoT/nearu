@@ -1,0 +1,55 @@
+{
+  "version": 8,
+  "name": "Nearu",
+  "glyphs": "https://tiles.nearu.app/fonts/{fontstack}/{range}.pbf",
+  "sources": {
+    "nearu": {
+      "type": "pmtiles",
+      "url": "pmtiles://nearu.invalid/nearu-lusaka.pmtiles",
+      "attribution": "© OpenStreetMap contributors"
+    }
+  },
+  "layers": [
+    {
+      "id": "background",
+      "type": "background",
+      "paint": { "background-color": "#EEF1F0" }
+    },
+    {
+      "id": "land",
+      "type": "fill",
+      "source": "nearu",
+      "source-layer": "land",
+      "paint": { "fill-color": "#F6F7F5" }
+    },
+    {
+      "id": "water",
+      "type": "fill",
+      "source": "nearu",
+      "source-layer": "water",
+      "paint": { "fill-color": "#BFD9E4" }
+    },
+    {
+      "id": "roads",
+      "type": "line",
+      "source": "nearu",
+      "source-layer": "roads",
+      "paint": {
+        "line-color": "#D8DEDA",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.5, 14, 4]
+      }
+    },
+    {
+      "id": "place-labels",
+      "type": "symbol",
+      "source": "nearu",
+      "source-layer": "places",
+      "layout": {
+        "text-field": ["get", "name"],
+        "text-size": 12,
+        "text-font": ["Noto Sans Regular"]
+      },
+      "paint": { "text-color": "#5C6B67" }
+    }
+  ]
+}
