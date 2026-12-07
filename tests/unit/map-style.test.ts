@@ -45,6 +45,11 @@ describe("map style", () => {
     expect(style.glyphs).toBe(GLYPHS_URL);
   });
 
+  it("requests the fonts from the path the owner uploads them to", () => {
+    const labels = style.layers.find((layer: { id: string }) => layer.id === "place-labels");
+    expect(labels.layout["text-font"]).toEqual(["NotoSans-Regular"]);
+  });
+
   it("carries the OpenStreetMap attribution", () => {
     const sources = Object.values(style.sources) as { attribution?: string }[];
     expect(sources[0].attribution).toContain("OpenStreetMap contributors");

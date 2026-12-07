@@ -47,7 +47,7 @@
       "layout": {
         "text-field": ["get", "name"],
         "text-size": 12,
-        "text-font": ["Noto Sans Regular"]
+        "text-font": ["NotoSans-Regular"]
       },
       "paint": { "text-color": "#5C6B67" }
     }
