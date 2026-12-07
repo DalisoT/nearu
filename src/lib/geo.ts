@@ -1,0 +1,90 @@
+export interface LatLng {
+  lat: number;
+  lng: number;
+}
+
+export interface BBox {
+  minLat: number;
+  maxLat: number;
+  minLng: number;
+  maxLng: number;
+}
+
+export const LUSAKA_CENTER: LatLng = { lat: -15.3875, lng: 28.3228 };
+
+export const LUSAKA_BBOX: BBox = {
+  minLat: -15.75,
+  maxLat: -15.15,
+  minLng: 28.05,
+  maxLng: 28.8
+};
+
+export const MAX_RADIUS_M = 50000;
+
+const EARTH_RADIUS_KM = 6371;
+
+function toRadians(value: number): number {
+  return (value * Math.PI) / 180;
+}
+
+export function haversineKm(a: LatLng, b: LatLng): number {
+  const dLat = toRadians(b.lat - a.lat);
+  const dLng = toRadians(b.lng - a.lng);
+  const h =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRadians(a.lat)) * Math.cos(toRadians(b.lat)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  return 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+export function clampToBbox(point: LatLng, bbox: BBox): LatLng {
+  return {
+    lat: Math.min(Math.max(point.lat, bbox.minLat), bbox.maxLat),
+    lng: Math.min(Math.max(point.lng, bbox.minLng), bbox.maxLng)
+  };
+}
+
+export function lngToTileX(lng: number, zoom: number): number {
+  const scale = Math.pow(2, zoom);
+  return ((lng + 180) / 360) * scale;
+}
+
+export function latToTileY(lat: number, zoom: number): number {
+  const scale = Math.pow(2, zoom);
+  const clamped = Math.min(Math.max(lat, -85.05112878), 85.05112878);
+  const rad = toRadians(clamped);
+  return ((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * scale;
+}
+
+export function tileCountForBbox(bbox: BBox, zoom: number): number {
+  const minX = Math.floor(lngToTileX(bbox.minLng, zoom));
+  const maxX = Math.floor(lngToTileX(bbox.maxLng, zoom));
+  const minY = Math.floor(latToTileY(bbox.maxLat, zoom));
+  const maxY = Math.floor(latToTileY(bbox.minLat, zoom));
+  return (maxX - minX + 1) * (maxY - minY + 1);
+}
+
+export function tileUrlsForBbox(
+  bbox: BBox,
+  minZoom: number,
+  maxZoom: number,
+  template: string
+): string[] {
+  const urls: string[] = [];
+  for (let zoom = minZoom; zoom <= maxZoom; zoom++) {
+    const minX = Math.floor(lngToTileX(bbox.minLng, zoom));
+    const maxX = Math.floor(lngToTileX(bbox.maxLng, zoom));
+    const minY = Math.floor(latToTileY(bbox.maxLat, zoom));
+    const maxY = Math.floor(latToTileY(bbox.minLat, zoom));
+    for (let x = minX; x <= maxX; x++) {
+      for (let y = minY; y <= maxY; y++) {
+        urls.push(
+          template
+            .replace("{z}", String(zoom))
+            .replace("{x}", String(x))
+            .replace("{y}", String(y))
+        );
+      }
+    }
+  }
+  return urls;
+}
