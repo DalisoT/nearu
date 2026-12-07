@@ -1,0 +1,117 @@
+# Launch checklist
+
+Nothing goes public until every box is ticked. Work top to bottom. The map has to be worth opening, and it has to be safe to open.
+
+Put the launch date next to the sign-off at the bottom.
+
+## 1. The map has places on it
+
+- [ ] 120 or more restaurants and bars live
+- [ ] 60 or more night clubs and locales live
+- [ ] 45 or more play parks and events live
+- [ ] 40 or more lodges, guest houses, hotels and motels live
+- [ ] 250 or more live in total, and all ten categories represented
+- [ ] Every category except lodges has coverage within about 3 km of central Lusaka (-15.3875, 28.3228)
+
+Check it with one query in the Supabase SQL editor:
+
+~~~
+select category,
+       count(*) filter (where status = 'live') as live,
+       count(*) filter (where status = 'live' and owner_claimed) as claimed
+from places
+group by category
+order by live desc;
+~~~
+
+## 2. Every listing is ground truth
+
+- [ ] Every live listing has a pin the owner confirmed with a "yes" on WhatsApp
+- [ ] Every live listing has at least one photo
+- [ ] Every live listing has a price or a deliberate "Ask"
+- [ ] Every live listing has a phone number stored as +260 and nine digits, no leading zero
+- [ ] No draft, hidden or reported listing is visible to a visitor
+
+Check the photos with:
+
+~~~
+select p.id, p.name, p.category
+from places p
+left join media m on m.place_id = p.id and m.kind = 'photo'
+where p.status = 'live' and m.id is null;
+~~~
+
+That query must return nothing. Check the phone numbers with:
+
+~~~
+select id, name, phone, whatsapp from places
+where status = 'live' and (whatsapp is null or whatsapp !~ '^\+?260[0-9]{9}$');
+~~~
+
+That must also return nothing. A number in local format makes the WhatsApp button on the listing dead.
+
+## 3. Owners can look after their own listing
+
+- [ ] 50 or more listings claimed by owners
+- [ ] A claim link opens a page where the owner can change their hours and price
+- [ ] The token stops working after one use
+- [ ] "Claim this place" on a listing opens WhatsApp with the listing reference in it
+
+## 4. It works on a cheap phone with no signal
+
+- [ ] The offline map download completes on a real Android phone on mobile data
+- [ ] With that phone in airplane mode, the map still renders Greater Lusaka and the pins still show
+- [ ] The listing page opens on a two-year-old Android phone, with the map visible and no white screen
+- [ ] Photos load from cache on that old phone, without a spinner that never ends
+
+## 5. The WhatsApp button reaches real people
+
+- [ ] Sample 20 listings spread across all four waves
+- [ ] Open each one and tap WhatsApp
+- [ ] Each one opens the right owner's chat, with the message pre-filled
+- [ ] No dead number, no wa.me link with a leading zero, no chat that opens but is empty
+
+## 6. The database does not leak
+
+- [ ] Anonymous read of claims is refused
+- [ ] Anonymous read of reports is refused
+- [ ] Anonymous read of analytics_events is refused
+- [ ] Anonymous read of places returns live rows only, never drafts
+- [ ] The service role key is not in the client bundle
+
+Check the refusals with the anon key, one line each:
+
+~~~
+curl -i "https://<project-ref>.supabase.co/rest/v1/claims?select=*" -H "apikey: <anon-key>" -H "Authorization: Bearer <anon-key>"
+~~~
+
+Expect a permission error and no rows. Repeat for reports and analytics_events. Then read places the same way and confirm that nothing with a draft or hidden status comes back.
+
+## 7. The environment is set
+
+- [ ] NEXT_PUBLIC_SITE_URL is set, and it was set before the build, because it is baked in at build time
+- [ ] NEXT_PUBLIC_NEARU_WHATSAPP is set to the WhatsApp Business number
+- [ ] NEXT_PUBLIC_PMTILES_URL points at the hosted PMTiles file
+- [ ] NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY are set
+- [ ] The build is deployed, and the deployed site opens on the public URL
+
+## 8. The week after launch
+
+Not a gate, but do it anyway.
+
+- [ ] Write the three numbers down: live, claimed, enquiries per listing
+- [ ] Run the 20-listing WhatsApp check again, on the live URL this time
+- [ ] Fix any listing that got no clicks, then ask that owner what they think is wrong
+- [ ] Start wave 2 if wave 1 is holding
+
+## Sign-off
+
+Launch date:
+
+Live listings:
+
+Claimed listings:
+
+WhatsApp enquiries per listing:
+
+Signed off by:
