@@ -1,0 +1,155 @@
+"use client";
+
+import maplibregl from "maplibre-gl";
+import { Protocol } from "pmtiles";
+import { useEffect, useRef } from "react";
+import "maplibre-gl/dist/maplibre-gl.css";
+import type { NearbyPlace } from "../../lib/supabase/places";
+import { categoryById } from "../../lib/catalog";
+import nearuStyle from "../../../public/styles/nearu.json";
+
+const protocol = new Protocol();
+maplibregl.addProtocol("pmtiles", protocol.tile);
+
+const PLACES_SOURCE_ID = "places";
+const PLACES_LAYER_ID = "place-dots";
+
+const importedStyle = nearuStyle as unknown as maplibregl.StyleSpecification;
+
+interface Props {
+  places: NearbyPlace[];
+  center: { lat: number; lng: number };
+  onSelect: (place: NearbyPlace) => void;
+}
+
+/**
+ * The PMTiles host is a build time public env var and it is not set in every
+ * environment, so the read has to survive an undefined process in the browser.
+ */
+function pmtilesHost(): string {
+  try {
+    return (process.env.NEXT_PUBLIC_PMTILES_URL ?? "")
+      .trim()
+      .replace(/^https?:\/\//i, "")
+      .replace(/\/+$/, "");
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * MapLibre takes a style object as well as a style url. The committed style
+ * ships a placeholder source url, so the configured host is swapped in before
+ * the style is handed over.
+ */
+function nearuStyleFor(host: string): maplibregl.StyleSpecification {
+  const basemap = importedStyle.sources.nearu as maplibregl.VectorSourceSpecification;
+  return {
+    ...importedStyle,
+    sources: {
+      ...importedStyle.sources,
+      nearu: {
+        ...basemap,
+        // MapLibre only knows a fixed set of source types: a PMTiles archive is a vector source.
+        type: "vector",
+        url: "pmtiles://" + host
+      }
+    }
+  };
+}
+
+function placesCollection(places: NearbyPlace[]): GeoJSON.FeatureCollection<GeoJSON.Point> {
+  return {
+    type: "FeatureCollection",
+    features: places.map((place) => ({
+      type: "Feature",
+      geometry: { type: "Point", coordinates: [place.lng, place.lat] },
+      properties: {
+        id: place.id,
+        category: place.category,
+        label: categoryById(place.category).label
+      }
+    }))
+  };
+}
+
+export function NearuMap({ places, center, onSelect }: Props) {
+  const container = useRef<HTMLDivElement | null>(null);
+  const map = useRef<maplibregl.Map | null>(null);
+  const latest = useRef({ places, onSelect });
+
+  useEffect(() => {
+    latest.current = { places, onSelect };
+  }, [places, onSelect]);
+
+  // The map is created once. Filters change the data on the map, never the map itself.
+  useEffect(() => {
+    if (!container.current || map.current) return;
+
+    const instance = new maplibregl.Map({
+      container: container.current,
+      style: nearuStyleFor(pmtilesHost()),
+      center: [center.lng, center.lat],
+      zoom: 12.5,
+      attributionControl: false
+    });
+    instance.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
+
+    // The style loads asynchronously, and only a loaded style accepts new sources and layers.
+    instance.on("style.load", () => {
+      instance.addSource(PLACES_SOURCE_ID, {
+        type: "geojson",
+        data: placesCollection(latest.current.places)
+      });
+      instance.addLayer({
+        id: PLACES_LAYER_ID,
+        type: "circle",
+        source: PLACES_SOURCE_ID,
+        paint: {
+          "circle-radius": 6,
+          "circle-color": [
+            "match",
+            ["get", "category"],
+            "restaurant", "#C2410C",
+            "bar", "#9F1239",
+            "night_club", "#7E22CE",
+            "play_park", "#15803D",
+            "lodge", "#0E7C66",
+            "#0E7C66"
+          ],
+          "circle-stroke-width": 1.5,
+          "circle-stroke-color": "#FFFFFF"
+        }
+      });
+      instance.on("click", PLACES_LAYER_ID, (event) => {
+        const feature = event.features?.[0];
+        if (!feature) return;
+        const id = feature.properties?.id as string;
+        const match = latest.current.places.find((place) => place.id === id);
+        if (match) latest.current.onSelect(match);
+      });
+    });
+
+    map.current = instance;
+    return () => {
+      instance.remove();
+      map.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const instance = map.current;
+    if (!instance) return;
+    const source = instance.getSource(PLACES_SOURCE_ID) as maplibregl.GeoJSONSource | undefined;
+    if (!source) return;
+    source.setData(placesCollection(places));
+  }, [places]);
+
+  useEffect(() => {
+    const instance = map.current;
+    if (!instance) return;
+    instance.setCenter([center.lng, center.lat]);
+  }, [center.lat, center.lng]);
+
+  return <div ref={container} style={{ position: "absolute", inset: 0 }} />;
+}
