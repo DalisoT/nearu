@@ -38,6 +38,7 @@ Every task below implicitly includes these. They are copied from the approved sp
 20. **The Cloudflare deploy command includes --dangerouslyUseUnsupportedNextVersion.**
 21. **Landmark addresses, not street addresses.** Every place carries a landmark line ("after the Manda Road turnoff, Kabulonga") plus a structured area field. Street addresses are optional.
 22. **Prices are display-only numbers.** Price fields exist so users can filter. They are never a promise of a transaction.
+23. **A full npm install of this dependency tree exceeds the 300 second command limit on this machine** and leaves node_modules without its .bin shims, so npm test fails with a module-not-found error even though the packages are present. After any install, run npm rebuild to restore the links, then confirm npm test runs. When only the lockfile needs regenerating, use npm install --package-lock-only, which is much faster.
 
 ---
 
@@ -389,13 +390,12 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     include: ["tests/unit/**/*.test.ts"],
-    environment: "node",
-    timezone: "UTC"
+    environment: "node"
   }
 });
 ~~~
 
-Setting timezone UTC keeps the test environment deterministic; the hours module computes Africa/Lusaka time explicitly from the instant, so the machine timezone never affects results.
+Do not set a timezone option. Vitest 2 has no timezone config key - it arrived in Vitest 3 - and adding one fails the Next build's type check. Determinism does not depend on it: the hours module derives Africa/Lusaka wall-clock time from the instant with an explicit Intl timeZone, so the machine timezone cannot change the result.
 
 tsconfig.json:
 

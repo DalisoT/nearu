@@ -1,0 +1,22 @@
+:root {
+  --brand: #0E7C66;
+  --brand-dark: #0A5A4A;
+  --ink: #16211E;
+  --muted: #5C6B67;
+  --surface: #FFFFFF;
+  --page: #F4F6F5;
+  --line: #E2E7E5;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+
+a { color: inherit; }

@@ -13,3 +13,8 @@ dist/
 Thumbs.db
 next-env.d.ts
 *.tsbuildinfo
+tools/pmtiles.exe
+*.pmtiles
+
+node_modules_broken/
+package-lock.broken.json
