@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildEventMeta } from "../../src/lib/analytics";
+import { buildEventMeta, EVENT_KINDS, isEventKind } from "../../src/lib/analytics";
 
 describe("buildEventMeta", () => {
   it("keeps a trimmed search term", () => {
@@ -17,5 +17,21 @@ describe("buildEventMeta", () => {
   it("never throws on junk input", () => {
     expect(buildEventMeta(null)).toEqual({});
     expect(buildEventMeta({ q: 42 as never })).toEqual({});
+  });
+});
+
+describe("event kinds", () => {
+  it("knows the listing open event", () => {
+    expect(EVENT_KINDS).toContain("listing_open");
+    expect(isEventKind("listing_open")).toBe(true);
+    expect(isEventKind("listing_click")).toBe(true);
+  });
+
+  it("refuses a kind that is not on the list", () => {
+    expect(isEventKind("drop table places")).toBe(false);
+    expect(isEventKind("")).toBe(false);
+    expect(isEventKind(null)).toBe(false);
+    expect(isEventKind(undefined)).toBe(false);
+    expect(isEventKind(42)).toBe(false);
   });
 });
