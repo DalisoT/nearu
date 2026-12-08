@@ -35,9 +35,10 @@ function pmtilesHost(): string {
   try {
     const tiles = readTilesEnv({ NEXT_PUBLIC_PMTILES_URL: process.env.NEXT_PUBLIC_PMTILES_URL });
     if (!tiles.ok) return "";
-    return tiles.env.NEXT_PUBLIC_PMTILES_URL.trim()
-      .replace(/^https?:\/\//i, "")
-      .replace(/\/+$/, "");
+    // The scheme stays. The pmtiles protocol takes the part after
+    // pmtiles:// as the archive url and fetches it directly, so a url with
+    // no scheme is read as relative to the page and the tiles never load.
+    return tiles.env.NEXT_PUBLIC_PMTILES_URL.trim().replace(/\/+$/, "");
   } catch {
     return "";
   }
@@ -51,7 +52,9 @@ function pmtilesHost(): string {
 const GLYPHS_TOKEN = "__NEARU_GLYPHS__";
 
 function glyphsBase(host: string): string {
-  return "https://" + host + "/storage/v1/object/public/basemap/fonts";
+  // The fonts sit next to the archive in the same bucket, so the base is the
+  // archive url with its file name replaced by the fonts folder.
+  return host.replace(/[^/]+$/, "fonts");
 }
 
 /**

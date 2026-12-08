@@ -8,7 +8,7 @@ const known = JSON.parse(readFileSync("scripts/pmtiles-layers.json", "utf8")) as
 // The storage host is not known until the project is configured, so the style
 // ships with placeholders that the map component replaces at runtime from
 // NEXT_PUBLIC_PMTILES_URL.
-const PMTILES_PLACEHOLDER = "pmtiles://nearu.invalid/nearu-lusaka.pmtiles";
+const PMTILES_PLACEHOLDER = "pmtiles://https://nearu.invalid/basemap/nearu-lusaka.pmtiles";
 const GLYPHS_TOKEN = "__NEARU_GLYPHS__";
 const FONT_STACK = "Noto Sans Regular";
 
