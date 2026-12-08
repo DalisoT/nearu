@@ -1,5 +1,9 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { applyPlaceFilters, type NearbyPlace } from "../../src/lib/supabase/places";
+import { PLACE_COLUMNS } from "../../src/lib/supabase/places";
+import { MEDIA_COLUMNS } from "../../src/lib/supabase/media";
+import { EVENT_COLUMNS } from "../../src/lib/supabase/events";
 
 const base: NearbyPlace = {
   id: "1",
@@ -53,5 +57,44 @@ describe("applyPlaceFilters", () => {
   it("drops places that are closed when open now is on", () => {
     const out = applyPlaceFilters([base], { categories: [], priceBands: [], openNow: true, attributes: [] });
     expect(out.length).toBe(0);
+  });
+
+  it("does not throw when a listing carries hours nobody can read", () => {
+    const poisoned = { ...base, hours: { thu: { open: null, close: null } } } as unknown as NearbyPlace;
+    expect(() =>
+      applyPlaceFilters([poisoned], { categories: [], priceBands: [], openNow: true, attributes: [] })
+    ).not.toThrow();
+  });
+});
+
+describe("public column lists", () => {
+  it("never exposes the claim token hash", () => {
+    expect(PLACE_COLUMNS).not.toContain("claim_token_hash");
+  });
+
+  it("names the columns it does expose", () => {
+    const columns = PLACE_COLUMNS.split(", ");
+    expect(columns).toContain("id");
+    expect(columns).toContain("slug");
+    expect(columns).toContain("hours");
+    expect(columns).toContain("attributes");
+    expect(columns).toContain("status");
+  });
+
+  it("never selects every column in the repositories", () => {
+    for (const file of [
+      "src/lib/supabase/places.ts",
+      "src/lib/supabase/media.ts",
+      "src/lib/supabase/events.ts"
+    ]) {
+      const source = readFileSync(file, "utf8");
+      expect(source).not.toContain('.select("*")');
+      expect(source).not.toContain(".select('*')");
+    }
+  });
+
+  it("keeps the media and event column lists explicit", () => {
+    expect(MEDIA_COLUMNS.split(", ")).toContain("poster_path");
+    expect(EVENT_COLUMNS.split(", ")).toContain("starts_at");
   });
 });

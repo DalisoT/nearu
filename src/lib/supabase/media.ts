@@ -14,13 +14,28 @@ export interface MediaRow {
   sort_order: number;
 }
 
+/** Explicit columns, so no new column is exposed by accident. */
+export const MEDIA_COLUMNS = [
+  "id",
+  "place_id",
+  "kind",
+  "thumb_path",
+  "card_path",
+  "full_path",
+  "poster_path",
+  "width",
+  "height",
+  "duration_ms",
+  "sort_order"
+].join(", ");
+
 export async function listMediaForPlaces(client: SupabaseClient, placeIds: string[]): Promise<MediaRow[]> {
   if (placeIds.length === 0) return [];
   const { data, error } = await client
     .from("media")
-    .select("*")
+    .select(MEDIA_COLUMNS)
     .in("place_id", placeIds)
     .order("sort_order", { ascending: true });
   if (error) throw new Error("listMediaForPlaces failed: " + error.message);
-  return (data ?? []) as MediaRow[];
+  return (data ?? []) as unknown as MediaRow[];
 }
