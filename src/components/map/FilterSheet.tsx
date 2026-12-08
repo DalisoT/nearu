@@ -85,26 +85,28 @@ export function FilterSheet({ filters, onChange }: Props) {
         ))}
       </div>
 
-      <label>
-        <input
-          type="checkbox"
-          checked={filters.openNow}
-          onChange={(event) => onChange({ ...filters, openNow: event.target.checked })}
-        />
-        Open now
-      </label>
+      <div className="filter-toggles">
+        <label className="filter-toggle">
+          <input
+            type="checkbox"
+            checked={filters.openNow}
+            onChange={(event) => onChange({ ...filters, openNow: event.target.checked })}
+          />
+          Open now
+        </label>
 
-      <label>
-        Within {filters.radiusKm} km
-        <input
-          type="range"
-          min={1}
-          max={25}
-          step={1}
-          value={filters.radiusKm}
-          onChange={(event) => onChange({ ...filters, radiusKm: Number(event.target.value) })}
-        />
-      </label>
+        <label className="filter-toggle">
+          Within {filters.radiusKm} km
+          <input
+            type="range"
+            min={1}
+            max={25}
+            step={1}
+            value={filters.radiusKm}
+            onChange={(event) => onChange({ ...filters, radiusKm: Number(event.target.value) })}
+          />
+        </label>
+      </div>
     </div>
   );
 }

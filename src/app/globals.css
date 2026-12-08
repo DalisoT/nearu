@@ -26,6 +26,8 @@ a { color: inherit; }
 .panel { flex: 1; overflow-y: auto; padding: 16px; background: var(--page); }
 .filters-row { display: flex; gap: 8px; overflow-x: auto; padding: 6px 0; }
 .filters-row button { white-space: nowrap; }
+.filter-toggles { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; padding: 10px 0 2px; }
+.filter-toggle { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 .place-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .place-list button { width: 100%; text-align: left; display: grid; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
 .place-name { font-weight: 600; }
