@@ -72,7 +72,6 @@ NEXT_PUBLIC_NEARU_EMAIL=hello@nearu.app
 SUPABASE_SERVICE_ROLE_KEY=<service role key>  (secret, build scope, applied to the worker by the deploy step)
 
 RUNTIME (Workers & Pages, nearu, Settings, Variables and secrets)
-SUPABASE_SERVICE_ROLE_KEY=<service role key>   (secret)
 ADMIN_PASSWORD=<the passphrase>              (secret)
 ADMIN_SESSION_SECRET=<a long random string>  (secret)
 ~~~
