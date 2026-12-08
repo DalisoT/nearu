@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { buildClaimPatch, type ClaimablePlace, type ClaimPayload } from "../../src/lib/claims";
+import {
+  buildClaimPatch,
+  MAX_DETAILS_LENGTH,
+  MAX_LANDMARK_LENGTH,
+  type ClaimablePlace,
+  type ClaimPayload
+} from "../../src/lib/claims";
 import { LUSAKA_BBOX } from "../../src/lib/geo";
 
 const current: ClaimablePlace = {
@@ -180,5 +186,38 @@ describe("buildClaimPatch", () => {
     expect(built.patch).not.toHaveProperty("lng");
     expect(built.notices).toEqual([]);
     expect(current.lat).toBeGreaterThan(LUSAKA_BBOX.minLat);
+  });
+
+  it("cuts a landmark that is longer than a listing card can carry", () => {
+    const built = buildClaimPatch(payload({ landmark: "x".repeat(500) }), current);
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(built.patch.landmark).toHaveLength(MAX_LANDMARK_LENGTH);
+  });
+
+  it("cuts the details to the length the report endpoint uses", () => {
+    const built = buildClaimPatch(payload({ details: "y".repeat(5000) }), current);
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(built.patch.description).toHaveLength(MAX_DETAILS_LENGTH);
+  });
+
+  it("trims the text around the landmark and the details", () => {
+    const built = buildClaimPatch(
+      payload({ landmark: "  past the tarmac road  ", details: "  Now with a generator  " }),
+      current
+    );
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(built.patch.landmark).toBe("past the tarmac road");
+    expect(built.patch.description).toBe("Now with a generator");
+  });
+
+  it("keeps the landmark it already had when the owner sends none", () => {
+    const built = buildClaimPatch(payload(), current);
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(built.patch.landmark).toBe("after the Manda Road turnoff");
+    expect(built.patch.description).toBe("Twelve rooms and a pool");
   });
 });

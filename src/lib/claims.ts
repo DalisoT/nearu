@@ -27,6 +27,18 @@ import type { ClaimNotice } from "./claim-notices";
 
 export const INVALID_CLAIM_LINK = "This link is no longer valid";
 
+/**
+ * How much free text a claim may put on a listing.
+ *
+ * The landmark is one line on a listing card, so it is short. The details are
+ * a paragraph. A claim link travels over WhatsApp, so the token circulates and
+ * whoever holds it is not always the owner, which makes the text that comes
+ * back with it untrusted. Without a cap, one request could put megabytes of
+ * text into the description of a live listing.
+ */
+export const MAX_LANDMARK_LENGTH = 120;
+export const MAX_DETAILS_LENGTH = 500;
+
 export interface ClaimPayload {
   token: string;
   landmark?: string | null;
@@ -138,8 +150,10 @@ export function buildClaimPatch(payload: ClaimPayload, current: ClaimablePlace):
     ok: true,
     notices,
     patch: {
-      landmark: typeof payload.landmark === "string" ? payload.landmark : current.landmark,
-      description: typeof payload.details === "string" ? payload.details : current.description,
+      landmark:
+        typeof payload.landmark === "string" ? capText(payload.landmark, MAX_LANDMARK_LENGTH) : current.landmark,
+      description:
+        typeof payload.details === "string" ? capText(payload.details, MAX_DETAILS_LENGTH) : current.description,
       price_min: price.min,
       price_max: price.max,
       price_band: bandForRange(price.min, price.max),
@@ -262,6 +276,16 @@ export async function applyClaim(payload: ClaimPayload): Promise<ClaimResult> {
     const message = error instanceof Error ? error.message : "Unknown error";
     return { ok: false, code: "server_error", error: message };
   }
+}
+
+/**
+ * Free text from the claim is trimmed and cut to the length the listing can
+ * carry. An owner who types nothing but spaces has said nothing, and that
+ * clears the line instead of storing the spaces.
+ */
+function capText(value: string, max: number): string {
+  const trimmed = value.trim();
+  return trimmed.length > max ? trimmed.slice(0, max) : trimmed;
 }
 
 /**
