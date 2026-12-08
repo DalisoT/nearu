@@ -110,6 +110,7 @@ Not a gate, but do it anyway.
 
 - [ ] Reporting a listing writes a row in the reports table
 - [ ] A reported listing stops appearing on the map and on its own page
+- [ ] The moderation queue at /admin/reports lists the reported listings, and "Put back on the map" brings one back and marks the report resolved
 - [ ] A listing with a clip shows the poster frame first and only plays after a tap, and never plays on its own
 
 Check the first two with:
