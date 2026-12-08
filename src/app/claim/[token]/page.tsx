@@ -1,8 +1,9 @@
 import { notFound, redirect } from "next/navigation";
 import { priceUnitLabel } from "../../../lib/catalog";
 import { applyClaim, findPlaceByClaimToken } from "../../../lib/claims";
-import { DAY_ORDER, HOUR_PRESETS, formatHours, type WeekHours } from "../../../lib/hours";
+import { DAY_ORDER, HOUR_PRESETS, formatHours, normaliseWeekHours, type WeekHours } from "../../../lib/hours";
 import { formatPrice } from "../../../lib/price";
+import { ClaimHoursPicker } from "../../../components/listing/ClaimHoursPicker";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,10 @@ export default async function ClaimPage({
   const place = await findPlaceByClaimToken(token);
   if (!place) notFound();
 
-  const hours = place.hours ?? {};
+  // The stored hours are checked before they are shown. A row left over from
+  // before the hours validation existed must not be posted back at the
+  // server, or the owner would never be able to claim their own listing.
+  const hours = normaliseWeekHours(place.hours) ?? {};
   const preset = HOUR_PRESETS.find((candidate) => hoursKey(candidate.hours) === hoursKey(hours));
   const hoursSummary = preset ? preset.label : formatHours(hours) || "not listed";
   const status = place.status;
@@ -28,13 +32,12 @@ export default async function ClaimPage({
     "use server";
     const result = await applyClaim({
       token,
-      name: String(formData.get("name") ?? ""),
       landmark: String(formData.get("landmark") ?? ""),
-      phone: String(formData.get("phone") ?? ""),
+      details: String(formData.get("details") ?? ""),
       priceMin: readNumber(formData.get("priceMin")),
       priceMax: readNumber(formData.get("priceMax")),
       priceUnit: String(formData.get("priceUnit") ?? "") || null,
-      hours
+      hours: readHours(formData.get("hours"))
     });
 
     if (!result.ok) {
@@ -54,10 +57,6 @@ export default async function ClaimPage({
       ) : null}
       <form action={submit}>
         <label>
-          Name
-          <input name="name" defaultValue={place.name} required />
-        </label>
-        <label>
           How to find you
           <input
             name="landmark"
@@ -66,8 +65,13 @@ export default async function ClaimPage({
           />
         </label>
         <label>
-          WhatsApp number
-          <input name="phone" defaultValue={place.phone ?? ""} />
+          Details
+          <textarea
+            name="details"
+            defaultValue={place.description ?? ""}
+            placeholder="What should people know before they come?"
+            rows={4}
+          />
         </label>
         <label>
           Price from (K)
@@ -85,9 +89,15 @@ export default async function ClaimPage({
             placeholder="per night"
           />
         </label>
+        <ClaimHoursPicker initialHours={hours} />
         <p className="hint">
           Price is currently {formatPrice(place.price_min, place.price_max, place.price_unit)}. Opening
-          hours: {hoursSummary}. Message us on WhatsApp to change your hours.
+          hours: {hoursSummary}.
+        </p>
+        <p className="hint">
+          You can change your hours, your price, how to find you and your details here. The name and the
+          number we list stay as they are, because this link travels over WhatsApp. Message us on
+          WhatsApp if either of those is wrong.
         </p>
         <button type="submit">Save my listing</button>
       </form>
@@ -101,6 +111,18 @@ function readNumber(value: FormDataEntryValue | null): number | null {
   if (text === "") return null;
   const parsed = Number(text);
   return Number.isFinite(parsed) ? parsed : null;
+}
+
+/**
+ * The hours arrive as a JSON string. It is handed to the server as it is and
+ * validated there, so a value that cannot be read is refused instead of
+ * stored.
+ */
+function readHours(value: FormDataEntryValue | null): string | undefined {
+  if (value === null) return undefined;
+  const text = String(value).trim();
+  if (text === "") return undefined;
+  return text;
 }
 
 /**

@@ -6,16 +6,12 @@ export async function POST(request: Request) {
     const body = await request.json();
     const payload: ClaimPayload = {
       token: typeof body?.token === "string" ? body.token : "",
-      name: typeof body?.name === "string" ? body.name : undefined,
       landmark: typeof body?.landmark === "string" ? body.landmark : undefined,
-      phone: typeof body?.phone === "string" ? body.phone : undefined,
+      details: typeof body?.details === "string" ? body.details : undefined,
       priceMin: readPrice(body?.priceMin),
       priceMax: readPrice(body?.priceMax),
       priceUnit: typeof body?.priceUnit === "string" ? body.priceUnit : undefined,
-      hours:
-        body?.hours && typeof body.hours === "object" && !Array.isArray(body.hours)
-          ? body.hours
-          : undefined
+      hours: body?.hours
     };
 
     const result = await applyClaim(payload);

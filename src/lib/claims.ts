@@ -8,26 +8,39 @@
  * Both callers of this module - the claim page's server action and
  * POST /api/claim - go through applyClaim, so there is one implementation of
  * the rules and no self-fetch.
+ *
+ * What an owner may change is exactly what the spec promises: the opening
+ * hours, the price, the landmark line and the details. The name and the
+ * contact number are not editable here. The claim link travels over WhatsApp,
+ * so the token circulates, and a token holder must not be able to rename a
+ * listing or repoint its WhatsApp button at another number.
  */
 
 import { PRICE_UNITS } from "./catalog";
 import { hashClaimToken, verifyClaimToken } from "./claim-token";
 import { bandForRange } from "./price";
-import type { WeekHours } from "./hours";
+import { LUSAKA_BBOX, clampToBbox } from "./geo";
+import { normaliseWeekHours, type WeekHours } from "./hours";
 import { createAdminClient } from "./supabase/admin";
-import { getPlaceById, updatePlace } from "./supabase/places";
+import { getPlaceByIdForAdmin, updatePlace } from "./supabase/places";
 
 export const INVALID_CLAIM_LINK = "This link is no longer valid";
 
 export interface ClaimPayload {
   token: string;
-  name?: string | null;
   landmark?: string | null;
-  phone?: string | null;
+  details?: string | null;
   priceMin?: number | null;
   priceMax?: number | null;
   priceUnit?: string | null;
-  hours?: WeekHours | null;
+  /**
+   * The week of hours the owner sent.
+   *
+   * It is typed as unknown on purpose. The claim form posts a JSON string and
+   * the API posts an object, and both are checked by normaliseWeekHours
+   * before anything is written.
+   */
+  hours?: unknown;
 }
 
 export type ClaimErrorCode = "invalid_token" | "invalid_input" | "server_error";
@@ -42,7 +55,9 @@ export interface ClaimablePlace {
   slug: string;
   status: string;
   landmark: string | null;
-  phone: string | null;
+  description: string | null;
+  lat: number;
+  lng: number;
   price_min: number | null;
   price_max: number | null;
   price_unit: string | null;
@@ -60,7 +75,9 @@ export async function findPlaceByClaimToken(token: string): Promise<ClaimablePla
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("places")
-    .select("id, name, slug, status, landmark, phone, price_min, price_max, price_unit, hours, claim_token_hash")
+    .select(
+      "id, name, slug, status, landmark, description, lat, lng, price_min, price_max, price_unit, hours, claim_token_hash"
+    )
     .eq("claim_token_hash", hashClaimToken(token));
   if (error) throw new Error("Claim lookup failed: " + error.message);
   const rows = (data ?? []) as Array<ClaimablePlace & { claim_token_hash: string | null }>;
@@ -68,6 +85,88 @@ export async function findPlaceByClaimToken(token: string): Promise<ClaimablePla
   if (!place) return null;
   if (!verifyClaimToken(token, place.claim_token_hash ?? "")) return null;
   return place;
+}
+
+export type ClaimPatchResult =
+  | { ok: true; patch: Record<string, unknown> }
+  | { ok: false; code: ClaimErrorCode; error: string };
+
+/**
+ * Work out what an owner edit changes.
+ *
+ * This is pure on purpose: the rules about which fields an owner may touch,
+ * what a valid week of hours looks like and where the pin may sit are all
+ * decided here, so they can be tested without a database.
+ */
+export function buildClaimPatch(payload: ClaimPayload, current: ClaimablePlace): ClaimPatchResult {
+  const hours = resolveHours(payload.hours, current.hours);
+  if (!hours.ok) {
+    return {
+      ok: false,
+      code: "invalid_input",
+      error: "Those opening hours could not be read. Pick a preset or type the hours again."
+    };
+  }
+
+  const price = normalisePrices(
+    payload.priceMin,
+    payload.priceMax,
+    current.price_min ?? null,
+    current.price_max ?? null
+  );
+
+  // Greater Lusaka only. The pin never moves because of a claim, but the
+  // write still puts the row back inside the box.
+  const pin = clampToBbox({ lat: current.lat, lng: current.lng }, LUSAKA_BBOX);
+
+  return {
+    ok: true,
+    patch: {
+      landmark: typeof payload.landmark === "string" ? payload.landmark : current.landmark,
+      description: typeof payload.details === "string" ? payload.details : current.description,
+      price_min: price.min,
+      price_max: price.max,
+      price_band: bandForRange(price.min, price.max),
+      price_unit: normalisePriceUnit(payload.priceUnit, current.price_unit ?? null),
+      hours: hours.hours,
+      lat: pin.lat,
+      lng: pin.lng,
+      owner_claimed: true,
+      claimed_at: new Date().toISOString(),
+      claim_token_hash: null
+    }
+  };
+}
+
+/**
+ * Hours are validated before they are stored. A malformed week is refused,
+ * never written, because one broken row would break the open now filter for
+ * everybody in that radius.
+ */
+function resolveHours(
+  value: unknown,
+  current: WeekHours
+): { ok: true; hours: WeekHours } | { ok: false } {
+  if (value === undefined || value === null) {
+    const existing = normaliseWeekHours(current);
+    return { ok: true, hours: existing ?? {} };
+  }
+  const candidate = typeof value === "string" ? parseJson(value) : value;
+  const normalised = normaliseWeekHours(candidate);
+  if (!normalised) return { ok: false };
+  return { ok: true, hours: normalised };
+}
+
+/**
+ * The claim form posts the week as a JSON string. A string that is not JSON
+ * is not a week of hours, and is refused like any other malformed value.
+ */
+function parseJson(value: string): unknown {
+  try {
+    return JSON.parse(value);
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -85,34 +184,31 @@ export async function applyClaim(payload: ClaimPayload): Promise<ClaimResult> {
     const place = await findPlaceByClaimToken(token);
     if (!place) return { ok: false, code: "invalid_token", error: INVALID_CLAIM_LINK };
 
-    const current = await getPlaceById(admin, place.id);
+    const current = await getPlaceByIdForAdmin(admin, place.id);
     if (!current) return { ok: false, code: "invalid_token", error: INVALID_CLAIM_LINK };
     if (!verifyClaimToken(token, current.claim_token_hash ?? "")) {
       return { ok: false, code: "invalid_token", error: INVALID_CLAIM_LINK };
     }
 
-    const price = normalisePrices(
-      payload.priceMin,
-      payload.priceMax,
-      current.price_min ?? null,
-      current.price_max ?? null
-    );
-    const phone = cleanPhone(payload.phone);
-
-    await updatePlace(admin, place.id, {
-      name: typeof payload.name === "string" && payload.name.trim().length > 1 ? payload.name.trim() : current.name,
-      landmark: typeof payload.landmark === "string" ? payload.landmark : current.landmark,
-      phone: phone ?? current.phone,
-      whatsapp: phone ?? current.whatsapp,
-      price_min: price.min,
-      price_max: price.max,
-      price_band: bandForRange(price.min, price.max),
-      price_unit: normalisePriceUnit(payload.priceUnit, current.price_unit ?? null),
-      hours: payload.hours && typeof payload.hours === "object" ? payload.hours : current.hours,
-      owner_claimed: true,
-      claimed_at: new Date().toISOString(),
-      claim_token_hash: null
+    const built = buildClaimPatch(payload, {
+      id: current.id,
+      name: current.name,
+      slug: current.slug,
+      status: current.status,
+      landmark: current.landmark,
+      description: current.description,
+      lat: current.lat,
+      lng: current.lng,
+      price_min: current.price_min,
+      price_max: current.price_max,
+      price_unit: current.price_unit,
+      hours: current.hours
     });
+    if (!built.ok) {
+      return { ok: false, code: built.code, error: built.error };
+    }
+
+    await updatePlace(admin, place.id, built.patch);
 
     // The claim itself is done and the token is spent. The audit row is a
     // record of that, not part of the security model, so a failure to write it
@@ -131,12 +227,6 @@ export async function applyClaim(payload: ClaimPayload): Promise<ClaimResult> {
     const message = error instanceof Error ? error.message : "Unknown error";
     return { ok: false, code: "server_error", error: message };
   }
-}
-
-function cleanPhone(value: string | null | undefined): string | null {
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim();
-  return trimmed.length > 0 ? trimmed : null;
 }
 
 /**
