@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
+
 const style = JSON.parse(readFileSync("public/styles/nearu.json", "utf8"));
 const known = JSON.parse(readFileSync("scripts/pmtiles-layers.json", "utf8")) as string[];
 
@@ -16,6 +17,7 @@ describe("map style", () => {
     expect(style.version).toBe(8);
     expect(Array.isArray(style.layers)).toBe(true);
   });
+
 
   it("has exactly one pmtiles source", () => {
     const sources = Object.values(style.sources) as { type: string; url: string }[];
