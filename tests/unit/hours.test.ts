@@ -4,6 +4,7 @@ import {
   isOpenAt,
   lusakaParts,
   nextOpenLabel,
+  normaliseWeekHours,
   parseTimeToMinutes,
   type WeekHours
 } from "../../src/lib/hours";
@@ -21,6 +22,13 @@ describe("parseTimeToMinutes", () => {
     expect(parseTimeToMinutes("12:60")).toBeNull();
     expect(parseTimeToMinutes("noon")).toBeNull();
     expect(parseTimeToMinutes("7")).toBeNull();
+  });
+  it("returns null instead of throwing on anything that is not a string", () => {
+    expect(parseTimeToMinutes(null)).toBeNull();
+    expect(parseTimeToMinutes(undefined)).toBeNull();
+    expect(parseTimeToMinutes(42)).toBeNull();
+    expect(parseTimeToMinutes({ open: "08:00" })).toBeNull();
+    expect(parseTimeToMinutes(["08:00"])).toBeNull();
   });
 });
 
@@ -71,6 +79,43 @@ describe("isOpenAt", () => {
     const saturdayOnly: WeekHours = { sat: { open: "10:00", close: "22:00" } };
     expect(isOpenAt(saturdayOnly, new Date("2026-12-03T18:00:00Z"))).toBe(false);
   });
+
+  it("does not throw on a malformed week", () => {
+    const at = new Date("2026-12-03T18:00:00Z");
+    expect(() => isOpenAt("mon" as never, at)).not.toThrow();
+    expect(() => isOpenAt(null as never, at)).not.toThrow();
+    expect(() => isOpenAt(["mon"] as never, at)).not.toThrow();
+    expect(() => isOpenAt({ thu: ["18:00", "03:00"] } as never, at)).not.toThrow();
+    expect(() => isOpenAt({ thu: { open: null, close: null } } as never, at)).not.toThrow();
+    expect(() => isOpenAt({ thu: { open: 18, close: 3 } } as never, at)).not.toThrow();
+  });
+
+  it("reads a malformed week as unknown rather than closed", () => {
+    const at = new Date("2026-12-03T18:00:00Z");
+    expect(isOpenAt({ thu: { open: null, close: null } } as never, at)).toBeNull();
+    expect(isOpenAt({ thu: ["18:00", "03:00"] } as never, at)).toBeNull();
+    expect(isOpenAt("mon" as never, at)).toBeNull();
+  });
+});
+
+describe("normaliseWeekHours", () => {
+  it("accepts a real week", () => {
+    expect(normaliseWeekHours({ mon: { open: "08:00", close: "17:00" } })).toEqual({
+      mon: { open: "08:00", close: "17:00" }
+    });
+  });
+  it("accepts an empty week as not listed", () => {
+    expect(normaliseWeekHours({})).toEqual({});
+  });
+  it("rejects a malformed week", () => {
+    expect(normaliseWeekHours(null)).toBeNull();
+    expect(normaliseWeekHours("mon")).toBeNull();
+    expect(normaliseWeekHours([{ open: "08:00" }])).toBeNull();
+    expect(normaliseWeekHours({ mon: { open: "08:00" } })).toBeNull();
+    expect(normaliseWeekHours({ mon: { open: "8am", close: "5pm" } })).toBeNull();
+    expect(normaliseWeekHours({ mon: { open: null, close: null } })).toBeNull();
+    expect(normaliseWeekHours({ mon: { open: "08:00", close: "17:00" }, funday: { open: "08:00", close: "17:00" } })).toBeNull();
+  });
 });
 
 describe("nextOpenLabel", () => {
@@ -85,6 +130,10 @@ describe("nextOpenLabel", () => {
   it("returns null when nothing is scheduled in the next week", () => {
     expect(nextOpenLabel({}, new Date("2026-12-03T18:00:00Z"))).toBeNull();
   });
+  it("does not throw on a malformed week", () => {
+    expect(() => nextOpenLabel({ thu: { open: null, close: null } } as never, new Date())).not.toThrow();
+    expect(nextOpenLabel("mon" as never, new Date())).toBeNull();
+  });
 });
 
 describe("presets", () => {
@@ -97,5 +146,10 @@ describe("presets", () => {
     const preset = HOUR_PRESETS.find((p) => p.id === "fri_sat_night");
     expect(preset).toBeDefined();
     expect(preset!.hours.fri).toEqual({ open: "18:00", close: "03:00" });
+  });
+  it("only ships weeks that pass the hours validation", () => {
+    for (const preset of HOUR_PRESETS) {
+      expect(normaliseWeekHours(preset.hours)).toEqual(preset.hours);
+    }
   });
 });

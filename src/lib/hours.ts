@@ -15,7 +15,18 @@ const WEEKDAY_MAP: Record<string, DayKey> = {
   Fri: "fri", Sat: "sat", Sun: "sun"
 };
 
-export function parseTimeToMinutes(value: string): number | null {
+const DAY_KEYS = new Set<string>(DAY_ORDER);
+
+/**
+ * Read a clock time as minutes past midnight.
+ *
+ * The value comes out of a jsonb column that anybody with a claim token can
+ * write, so nothing about it is trusted. Anything that is not a string, or a
+ * string that is not a time, returns null instead of throwing. A single
+ * poisoned row must never be able to break the search for every other user.
+ */
+export function parseTimeToMinutes(value: unknown): number | null {
+  if (typeof value !== "string") return null;
   const match = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
   if (!match) return null;
   const hours = Number(match[1]);
@@ -24,6 +35,31 @@ export function parseTimeToMinutes(value: string): number | null {
   if (hours > 24) return null;
   if (hours === 24 && minutes !== 0) return null;
   return hours * 60 + minutes;
+}
+
+/**
+ * A week of hours as it may arrive from the database.
+ *
+ * The shape is checked at runtime, never assumed, because the column is
+ * freeform jsonb.
+ */
+function asWeek(value: unknown): Record<string, unknown> | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  return value as Record<string, unknown>;
+}
+
+/**
+ * One day of hours, but only when it is a real day with two real times.
+ *
+ * A day whose times are malformed is treated as no day at all, so a broken
+ * row reads as "hours not listed" rather than as "closed every day".
+ */
+function validEntry(hours: Record<string, unknown>, day: DayKey): DayHours | null {
+  const entry = hours[day];
+  if (!entry || typeof entry !== "object" || Array.isArray(entry)) return null;
+  const { open, close } = entry as { open?: unknown; close?: unknown };
+  if (parseTimeToMinutes(open) === null || parseTimeToMinutes(close) === null) return null;
+  return { open: String(open), close: String(close) };
 }
 
 export function formatMinutes(total: number): string {
@@ -56,7 +92,7 @@ function previousDay(day: DayKey): DayKey {
   return DAY_ORDER[(index + 6) % 7];
 }
 
-function checkEntry(entry: DayHours | undefined, minutes: number, part: "sameDay" | "nextDay"): boolean {
+function checkEntry(entry: DayHours | null, minutes: number, part: "sameDay" | "nextDay"): boolean {
   if (!entry) return false;
   const open = parseTimeToMinutes(entry.open);
   const close = parseTimeToMinutes(entry.close);
@@ -68,21 +104,32 @@ function checkEntry(entry: DayHours | undefined, minutes: number, part: "sameDay
   return part === "sameDay" ? minutes >= open : minutes < close;
 }
 
+/**
+ * Whether a place is open at a given instant.
+ *
+ * Returns null when the listing has no usable hours, which means "unknown",
+ * not "closed". A listing with broken hours is never hidden by the Open now
+ * filter.
+ */
 export function isOpenAt(hours: WeekHours, at: Date): boolean | null {
-  const defined = DAY_ORDER.some((day) => Boolean(hours[day]));
+  const week = asWeek(hours);
+  if (!week) return null;
+  const defined = DAY_ORDER.some((day) => validEntry(week, day) !== null);
   if (!defined) return null;
   const { day, minutes } = lusakaParts(at);
-  if (checkEntry(hours[day], minutes, "sameDay")) return true;
-  if (checkEntry(hours[previousDay(day)], minutes, "nextDay")) return true;
+  if (checkEntry(validEntry(week, day), minutes, "sameDay")) return true;
+  if (checkEntry(validEntry(week, previousDay(day)), minutes, "nextDay")) return true;
   return false;
 }
 
 export function nextOpenLabel(hours: WeekHours, at: Date): string | null {
+  const week = asWeek(hours);
+  if (!week) return null;
   const { day, minutes } = lusakaParts(at);
   const start = DAY_ORDER.indexOf(day);
   for (let offset = 0; offset <= 7; offset++) {
     const key = DAY_ORDER[(start + offset) % 7];
-    const entry = hours[key];
+    const entry = validEntry(week, key);
     if (!entry) continue;
     const open = parseTimeToMinutes(entry.open);
     if (open === null) continue;
@@ -97,13 +144,39 @@ export function nextOpenLabel(hours: WeekHours, at: Date): string | null {
 }
 
 export function formatHours(hours: WeekHours): string {
+  const week = asWeek(hours);
+  if (!week) return "";
   const parts: string[] = [];
   for (const day of DAY_ORDER) {
-    const entry = hours[day];
+    const entry = validEntry(week, day);
     if (!entry) continue;
     parts.push(DAY_LABELS[day] + " " + entry.open + "–" + entry.close);
   }
   return parts.join(" · ");
+}
+
+/**
+ * Validate a week of hours before it is written.
+ *
+ * Every write path - the owner claim and the admin publish tool - runs the
+ * value through this. A malformed week is rejected instead of being stored,
+ * so the open now logic only ever sees hours it can read.
+ *
+ * Returns the cleaned week, or null when the value is not a usable week. An
+ * empty object is a usable week: it means "hours not listed".
+ */
+export function normaliseWeekHours(value: unknown): WeekHours | null {
+  const week = asWeek(value);
+  if (!week) return null;
+  const out: WeekHours = {};
+  for (const [day, entry] of Object.entries(week)) {
+    if (!DAY_KEYS.has(day)) return null;
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) return null;
+    const { open, close } = entry as { open?: unknown; close?: unknown };
+    if (parseTimeToMinutes(open) === null || parseTimeToMinutes(close) === null) return null;
+    out[day as DayKey] = { open: String(open), close: String(close) };
+  }
+  return out;
 }
 
 function everyDay(open: string, close: string): WeekHours {

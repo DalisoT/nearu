@@ -26,7 +26,9 @@ export function PhotoUploader({ placeId }: Props) {
         if (thumb) formData.append("thumb", thumb, "thumb.jpg");
         if (card) formData.append("card", card, "card.jpg");
         if (full) formData.append("full", full, "full.jpg");
-        formData.append("file", file, file.name);
+        // The original is not sent. The browser has already resized it, the
+        // server only keeps the three sizes, and uploading a full resolution
+        // picture only to throw it away costs real data on a metered phone.
         const result = await uploadPhoto(placeId, formData);
         if (!result.ok) throw new Error(result.error);
         setStatus("Uploaded " + file.name);

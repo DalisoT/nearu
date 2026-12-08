@@ -5,67 +5,31 @@ import { randomUUID } from "node:crypto";
 import { requireAdmin } from "../../../lib/admin-auth";
 import { createAdminClient } from "../../../lib/supabase/admin";
 import { buildSlug } from "../../../lib/slug";
-import { bandForRange } from "../../../lib/price";
+import { buildPlaceDraftRow, type PlacePayload } from "../../../lib/place-draft";
 import { generateClaimToken, hashClaimToken } from "../../../lib/claim-token";
 import { whatsappLink } from "../../../lib/whatsapp";
 import { MAX_VIDEO_BYTES } from "../../../lib/resize";
-import type { WeekHours } from "../../../lib/hours";
 
-export interface PlacePayload {
-  id?: string;
-  name: string;
-  category: string;
-  lat: number;
-  lng: number;
-  area?: string;
-  landmark?: string;
-  phone?: string;
-  whatsapp?: string;
-  description?: string;
-  priceMin?: number | null;
-  priceMax?: number | null;
-  priceUnit?: string | null;
-  hours?: WeekHours;
-  attributes?: Record<string, boolean>;
-}
-
-type DraftResult = { ok: true; id: string; slug: string } | { ok: false; error: string };
+type DraftResult =
+  | { ok: true; id: string; slug: string; warning?: string }
+  | { ok: false; error: string };
 type ActionResult = { ok: true } | { ok: false; error: string };
 type ClaimResult = { ok: true; link: string; whatsapp: string } | { ok: false; error: string };
 
 export async function saveDraft(payload: PlacePayload): Promise<DraftResult> {
   await requireAdmin();
-  if (!payload.name || payload.name.trim().length < 2) {
-    return { ok: false, error: "A name is required" };
-  }
-  if (typeof payload.lat !== "number" || typeof payload.lng !== "number") {
-    return { ok: false, error: "A pin is required" };
+  const built = buildPlaceDraftRow(payload);
+  if (!built.ok) {
+    return { ok: false, error: built.error };
   }
   const admin = createAdminClient();
-  const band = bandForRange(payload.priceMin ?? null, payload.priceMax ?? null);
-  const row = {
-    name: payload.name.trim(),
-    category: payload.category,
-    lat: payload.lat,
-    lng: payload.lng,
-    area: payload.area ?? null,
-    landmark: payload.landmark ?? null,
-    phone: payload.phone ?? null,
-    whatsapp: payload.whatsapp ?? null,
-    description: payload.description ?? null,
-    price_band: band,
-    price_min: payload.priceMin ?? null,
-    price_max: payload.priceMax ?? null,
-    price_unit: payload.priceUnit ?? null,
-    hours: payload.hours ?? {},
-    attributes: payload.attributes ?? {}
-  };
+  const row = built.row;
 
   if (payload.id) {
     const { data, error } = await admin.from("places").update(row).eq("id", payload.id).select().single();
     if (error) return { ok: false, error: error.message };
     revalidatePath("/");
-    return { ok: true, id: data.id as string, slug: data.slug as string };
+    return { ok: true, id: data.id as string, slug: data.slug as string, warning: built.warning };
   }
 
   const placeholder = "pending-" + randomUUID().slice(0, 8);
@@ -73,7 +37,7 @@ export async function saveDraft(payload: PlacePayload): Promise<DraftResult> {
   if (error) return { ok: false, error: error.message };
   const slug = buildSlug(row.name, data.id as string);
   await admin.from("places").update({ slug }).eq("id", data.id);
-  return { ok: true, id: data.id as string, slug };
+  return { ok: true, id: data.id as string, slug, warning: built.warning };
 }
 
 export async function publishPlace(placeId: string): Promise<ActionResult> {
@@ -97,10 +61,16 @@ export async function hidePlace(placeId: string): Promise<ActionResult> {
   return { ok: true };
 }
 
+/**
+ * Store one photo for a place.
+ *
+ * The browser has already resized the picture to 400, 800 and 1600 pixels
+ * wide, and those are the only variants that are kept. The original is never
+ * sent: on a metered connection the upload is the expensive part, and
+ * throwing the original away after paying for it is pure waste.
+ */
 export async function uploadPhoto(placeId: string, formData: FormData): Promise<ActionResult> {
   await requireAdmin();
-  const file = formData.get("file");
-  if (!(file instanceof File)) return { ok: false, error: "No file" };
   const admin = createAdminClient();
   const base = placeId + "/" + randomUUID();
   const paths: string[] = [];
@@ -112,6 +82,7 @@ export async function uploadPhoto(placeId: string, formData: FormData): Promise<
     if (error) return { ok: false, error: error.message };
     paths.push(path);
   }
+  if (paths.length === 0) return { ok: false, error: "No image" };
   const thumb = paths.find((p) => p.endsWith("-400.jpg")) ?? null;
   const card = paths.find((p) => p.endsWith("-800.jpg")) ?? null;
   const full = paths.find((p) => p.endsWith("-1600.jpg")) ?? null;
@@ -162,7 +133,7 @@ export async function sendClaimLink(placeId: string): Promise<ClaimResult> {
   const link = site + "/claim/" + token;
   const message = whatsappLink(
     process.env.NEXT_PUBLIC_NEARU_WHATSAPP ?? "",
-    "Here is your Nearu edit link: " + link + " — use it to update your hours, prices and photos."
+    "Here is your Nearu edit link: " + link + " — use it to update your hours, prices and details."
   );
   return { ok: true, link, whatsapp: message };
 }
