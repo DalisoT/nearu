@@ -13,6 +13,7 @@ import {
   lockoutRemainingMs,
   recordFailure
 } from "../../../lib/admin-rate-limit";
+import { clientAddressKey } from "../../../lib/client-address";
 
 export default async function AdminLoginPage({
   searchParams
@@ -90,17 +91,12 @@ async function lockoutMinutes(address: string): Promise<number> {
 /**
  * Where the attempt came from.
  *
- * Cloudflare sets cf-connecting-ip. The forwarded header is the fallback for
- * a local or proxied run.
+ * The key is built by the shared address helper, so the address Cloudflare
+ * set and the address a caller put in the forwarded header never land in the
+ * same bucket. A forged header therefore cannot lock the operator out of
+ * their own admin area by aiming at their address.
  */
 async function clientAddress(): Promise<string> {
   const headersList = await headers();
-  const direct = headersList.get("cf-connecting-ip");
-  if (direct && direct.trim() !== "") return direct.trim();
-  const forwarded = headersList.get("x-forwarded-for");
-  if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) return first;
-  }
-  return "unknown";
+  return clientAddressKey(headersList);
 }
