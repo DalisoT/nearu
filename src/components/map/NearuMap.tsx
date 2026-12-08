@@ -6,6 +6,7 @@ import { useEffect, useRef } from "react";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { NearbyPlace } from "../../lib/supabase/places";
 import { categoryById } from "../../lib/catalog";
+import { readTilesEnv } from "../../lib/env";
 import nearuStyle from "../../../public/styles/nearu.json";
 
 const protocol = new Protocol();
@@ -25,11 +26,16 @@ interface Props {
 /**
  * The PMTiles host is a build time public env var and it is not set in every
  * environment, so the read has to survive an undefined process in the browser.
+ *
+ * The host is checked here, where the map uses it, and not in the database
+ * client. A missing tiles host means no basemap. It must not mean no
+ * listings.
  */
 function pmtilesHost(): string {
   try {
-    return (process.env.NEXT_PUBLIC_PMTILES_URL ?? "")
-      .trim()
+    const tiles = readTilesEnv({ NEXT_PUBLIC_PMTILES_URL: process.env.NEXT_PUBLIC_PMTILES_URL });
+    if (!tiles.ok) return "";
+    return tiles.env.NEXT_PUBLIC_PMTILES_URL.trim()
       .replace(/^https?:\/\//i, "")
       .replace(/\/+$/, "");
   } catch {
@@ -77,6 +83,7 @@ export function NearuMap({ places, center, onSelect }: Props) {
   const container = useRef<HTMLDivElement | null>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const latest = useRef({ places, onSelect });
+  const host = pmtilesHost();
 
   useEffect(() => {
     latest.current = { places, onSelect };
@@ -84,11 +91,11 @@ export function NearuMap({ places, center, onSelect }: Props) {
 
   // The map is created once. Filters change the data on the map, never the map itself.
   useEffect(() => {
-    if (!container.current || map.current) return;
+    if (!container.current || map.current || !host) return;
 
     const instance = new maplibregl.Map({
       container: container.current,
-      style: nearuStyleFor(pmtilesHost()),
+      style: nearuStyleFor(host),
       center: [center.lng, center.lat],
       zoom: 12.5,
       attributionControl: false
@@ -151,5 +158,13 @@ export function NearuMap({ places, center, onSelect }: Props) {
     instance.setCenter([center.lng, center.lat]);
   }, [center.lat, center.lng]);
 
-  return <div ref={container} style={{ position: "absolute", inset: 0 }} />;
+  return (
+    <div ref={container} style={{ position: "absolute", inset: 0 }}>
+      {host ? null : (
+        <p className="map-unavailable">
+          The map is not available right now. The places are still listed below.
+        </p>
+      )}
+    </div>
+  );
 }

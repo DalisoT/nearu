@@ -1,29 +1,68 @@
 import { describe, expect, it } from "vitest";
-import { parsePublicEnv, parseServerEnv } from "../../src/lib/env";
+import { parseDatabaseEnv, parseServerEnv, readSiteEnv, readTilesEnv } from "../../src/lib/env";
 
-const validPublic = {
+const validDatabase = {
   NEXT_PUBLIC_SUPABASE_URL: "https://abcdefgh.supabase.co",
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon-key-value-that-is-long-enough",
-  NEXT_PUBLIC_PMTILES_URL: "https://tiles.nearu.app/nearu-lusaka.pmtiles",
-  NEXT_PUBLIC_SITE_URL: "https://nearu.app"
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon-key-value-that-is-long-enough"
 };
 
-describe("parsePublicEnv", () => {
-  it("returns parsed values when every key is present", () => {
-    const env = parsePublicEnv(validPublic);
+describe("parseDatabaseEnv", () => {
+  it("returns the database values when they are there", () => {
+    const env = parseDatabaseEnv(validDatabase);
     expect(env.NEXT_PUBLIC_SUPABASE_URL).toBe("https://abcdefgh.supabase.co");
-    expect(env.NEXT_PUBLIC_SITE_URL).toBe("https://nearu.app");
+    expect(env.NEXT_PUBLIC_SUPABASE_ANON_KEY).toBe("anon-key-value-that-is-long-enough");
+  });
+
+  it("does not ask for the map tiles or the site address", () => {
+    // The listings are the product. A missing tiles host must not be able to
+    // take the listing pages, the search or the report endpoint down.
+    expect(() => parseDatabaseEnv(validDatabase)).not.toThrow();
   });
 
   it("throws and names the missing key", () => {
-    const broken = { ...validPublic } as Record<string, string | undefined>;
-    delete broken.NEXT_PUBLIC_PMTILES_URL;
-    expect(() => parsePublicEnv(broken)).toThrow(/NEXT_PUBLIC_PMTILES_URL/);
+    expect(() => parseDatabaseEnv({ NEXT_PUBLIC_SUPABASE_URL: "https://abcdefgh.supabase.co" })).toThrow(
+      /NEXT_PUBLIC_SUPABASE_ANON_KEY/
+    );
   });
 
   it("rejects a value that is not a url", () => {
-    const broken = { ...validPublic, NEXT_PUBLIC_SITE_URL: "not-a-url" };
-    expect(() => parsePublicEnv(broken)).toThrow(/NEXT_PUBLIC_SITE_URL/);
+    expect(() =>
+      parseDatabaseEnv({ ...validDatabase, NEXT_PUBLIC_SUPABASE_URL: "not-a-url" })
+    ).toThrow(/NEXT_PUBLIC_SUPABASE_URL/);
+  });
+});
+
+describe("readTilesEnv", () => {
+  it("accepts a tiles host", () => {
+    const result = readTilesEnv({
+      NEXT_PUBLIC_PMTILES_URL: "https://tiles.nearu.app/nearu-lusaka.pmtiles"
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.env.NEXT_PUBLIC_PMTILES_URL).toBe("https://tiles.nearu.app/nearu-lusaka.pmtiles");
+  });
+
+  it("reports a missing tiles host instead of throwing", () => {
+    // The map is allowed to fail on its own. The listings are not.
+    const result = readTilesEnv({});
+    expect(result.ok).toBe(false);
+  });
+
+  it("reports a tiles host that is not a url", () => {
+    const result = readTilesEnv({ NEXT_PUBLIC_PMTILES_URL: "tiles.nearu.app" });
+    expect(result.ok).toBe(false);
+  });
+});
+
+describe("readSiteEnv", () => {
+  it("accepts a site address", () => {
+    const result = readSiteEnv({ NEXT_PUBLIC_SITE_URL: "https://nearu.app" });
+    expect(result.ok).toBe(true);
+  });
+
+  it("reports a missing site address instead of throwing", () => {
+    const result = readSiteEnv({});
+    expect(result.ok).toBe(false);
   });
 });
 

@@ -1,10 +1,15 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { parsePublicEnv } from "../env";
+import { parseDatabaseEnv } from "../env";
 
 let cached: SupabaseClient | null = null;
 
 /**
  * The anonymous client, used for everything a visitor can read.
+ *
+ * Only the database configuration is required here, and only the database
+ * configuration is asked for. The map tiles host and the site address belong
+ * to the map and to the links, and a missing one of those must not be able
+ * to take the listing pages down.
  *
  * The configuration is checked once, when the client is first made, so a
  * missing environment variable fails with a message that names it instead of
@@ -16,11 +21,9 @@ let cached: SupabaseClient | null = null;
  */
 export function createPublicClient(): SupabaseClient {
   if (cached) return cached;
-  const env = parsePublicEnv({
+  const env = parseDatabaseEnv({
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
-    NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-    NEXT_PUBLIC_PMTILES_URL: process.env.NEXT_PUBLIC_PMTILES_URL,
-    NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
   });
   cached = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, {
     auth: { persistSession: false, autoRefreshToken: false }

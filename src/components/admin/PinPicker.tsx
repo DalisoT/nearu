@@ -4,6 +4,7 @@ import maplibregl from "maplibre-gl";
 import { Protocol } from "pmtiles";
 import { useEffect, useRef } from "react";
 import "maplibre-gl/dist/maplibre-gl.css";
+import { readTilesEnv } from "../../lib/env";
 import nearuStyle from "../../../public/styles/nearu.json";
 
 const protocol = new Protocol();
@@ -14,11 +15,16 @@ const importedStyle = nearuStyle as unknown as maplibregl.StyleSpecification;
 /**
  * The PMTiles host is a build time public env var and it is not set in every
  * environment, so the read has to survive an undefined process in the browser.
+ *
+ * The host is checked here, where the pin picker uses it. Without a basemap
+ * there is no way to drop the pin on the gate, so the operator is told what
+ * is missing rather than shown an empty map.
  */
 function pmtilesHost(): string {
   try {
-    return (process.env.NEXT_PUBLIC_PMTILES_URL ?? "")
-      .trim()
+    const tiles = readTilesEnv({ NEXT_PUBLIC_PMTILES_URL: process.env.NEXT_PUBLIC_PMTILES_URL });
+    if (!tiles.ok) return "";
+    return tiles.env.NEXT_PUBLIC_PMTILES_URL.trim()
       .replace(/^https?:\/\//i, "")
       .replace(/\/+$/, "");
   } catch {
@@ -58,6 +64,7 @@ export function PinPicker({ lat, lng, onChange }: Props) {
   const marker = useRef<maplibregl.Marker | null>(null);
   const latest = useRef({ lat, lng, onChange });
   const movedByUser = useRef(false);
+  const host = pmtilesHost();
 
   useEffect(() => {
     latest.current = { lat, lng, onChange };
@@ -65,10 +72,10 @@ export function PinPicker({ lat, lng, onChange }: Props) {
 
   // The map is created once. Moving the pin must not rebuild the map.
   useEffect(() => {
-    if (!container.current || map.current) return;
+    if (!container.current || map.current || !host) return;
     const instance = new maplibregl.Map({
       container: container.current,
-      style: nearuStyleFor(pmtilesHost()),
+      style: nearuStyleFor(host),
       center: [latest.current.lng, latest.current.lat],
       zoom: 15
     });
@@ -107,6 +114,11 @@ export function PinPicker({ lat, lng, onChange }: Props) {
     <section className="pin-picker">
       <h2>2. Check the pin</h2>
       <div ref={container} style={{ height: 320, borderRadius: 12 }} />
+      {host ? null : (
+        <p className="hint">
+          The basemap is not available, so the pin cannot be placed here. Check NEXT_PUBLIC_PMTILES_URL.
+        </p>
+      )}
       <p className="hint">
         Drag the pin onto the gate, the door, the exact spot. {lat.toFixed(5)}, {lng.toFixed(5)}
       </p>

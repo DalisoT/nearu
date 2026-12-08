@@ -8,6 +8,7 @@ import { buildSlug } from "../../../lib/slug";
 import { buildPlaceDraftRow, type PlacePayload } from "../../../lib/place-draft";
 import { generateClaimToken, hashClaimToken } from "../../../lib/claim-token";
 import { whatsappLink } from "../../../lib/whatsapp";
+import { readSiteEnv } from "../../../lib/env";
 import { MAX_VIDEO_BYTES } from "../../../lib/resize";
 
 type DraftResult =
@@ -129,8 +130,14 @@ export async function sendClaimLink(placeId: string): Promise<ClaimResult> {
   const token = generateClaimToken();
   const { error } = await admin.from("places").update({ claim_token_hash: hashClaimToken(token) }).eq("id", placeId);
   if (error) return { ok: false, error: error.message };
-  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
-  const link = site + "/claim/" + token;
+  // The site address is checked here, where the link is built. A link with
+  // no host in it is worse than no link at all, because the owner would
+  // forward it and it would go nowhere.
+  const site = readSiteEnv({ NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL });
+  if (!site.ok) {
+    return { ok: false, error: "NEXT_PUBLIC_SITE_URL is not set, so the claim link cannot be built." };
+  }
+  const link = site.env.NEXT_PUBLIC_SITE_URL + "/claim/" + token;
   const message = whatsappLink(
     process.env.NEXT_PUBLIC_NEARU_WHATSAPP ?? "",
     "Here is your Nearu edit link: " + link + " — use it to update your hours, prices and details."
