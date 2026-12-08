@@ -25,3 +25,5 @@ blob-report/
 playwright/.cache/
 
 tools/
+
+scripts/probe-sql.mjs
