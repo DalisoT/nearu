@@ -8,6 +8,7 @@ import { IntakeBox } from "../../../../components/admin/IntakeBox";
 import { PinPicker } from "../../../../components/admin/PinPicker";
 import { PriceFields } from "../../../../components/admin/PriceFields";
 import { HoursPicker } from "../../../../components/admin/HoursPicker";
+import { AttributePicker } from "../../../../components/admin/AttributePicker";
 import { PhotoUploader } from "../../../../components/admin/PhotoUploader";
 import { PublishBar } from "../../../../components/admin/PublishBar";
 import { EventForm } from "../../../../components/admin/EventForm";
@@ -27,7 +28,9 @@ export default function NewPlacePage() {
   const [priceMax, setPriceMax] = useState<number | null>(null);
   const [priceUnit, setPriceUnit] = useState<string | null>(null);
   const [hours, setHours] = useState<WeekHours>({});
+  const [attributes, setAttributes] = useState<string[]>([]);
   const [error, setError] = useState("");
+  const [warning, setWarning] = useState("");
 
   async function persist() {
     const result = await saveDraft({
@@ -43,7 +46,8 @@ export default function NewPlacePage() {
       priceMin,
       priceMax,
       priceUnit,
-      hours
+      hours,
+      attributes: Object.fromEntries(attributes.map((id) => [id, true]))
     });
     if (!result.ok) {
       setError(result.error ?? "Could not save");
@@ -52,6 +56,7 @@ export default function NewPlacePage() {
     setPlaceId(result.id ?? null);
     setStatus("draft");
     setError("");
+    setWarning(result.warning ?? "");
   }
 
   return (
@@ -104,10 +109,12 @@ export default function NewPlacePage() {
         onChange={(min, max, unit) => { setPriceMin(min); setPriceMax(max); setPriceUnit(unit); }}
       />
       <HoursPicker hours={hours} onChange={setHours} />
+      <AttributePicker selected={attributes} onChange={setAttributes} />
 
       <section className="save-bar">
         <button type="button" onClick={persist}>Save draft</button>
         {error ? <p role="alert">{error}</p> : null}
+        {warning ? <p role="status">{warning}</p> : null}
       </section>
 
       {placeId ? (
