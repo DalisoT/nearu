@@ -13,7 +13,7 @@ uploaded by hand.
 | Worker name | `nearu` |
 | Live address | `https://nearu.mwanawamungoni1000.workers.dev` |
 | Build command | `npx opennextjs-cloudflare build --dangerouslyUseUnsupportedNextVersion` |
-| Deploy command | `npx opennextjs-cloudflare deploy` |
+| Deploy command | `npx opennextjs-cloudflare deploy && node scripts/apply-runtime-secret.mjs` |
 | Root directory | `/` (the repository root) |
 
 ## Why the build command is not `npm run build`
@@ -35,6 +35,25 @@ support window moves.
 
 ## Environment variables live in two places
 
+## The service role key cannot be added from the dashboard
+
+The dashboard refuses to add a runtime variable to a worker that Workers Builds owns. The
+dialog answers with the single word "Try again" and nothing is applied. It worked
+before the first Git build, because the worker was still the placeholder script the
+dashboard had uploaded itself. Once the OpenNext build deployed the real script, every
+"Add variable and deploy" in the dashboard failed.
+
+So the secret is applied from inside the build instead. `scripts/apply-runtime-secret.mjs`
+runs `wrangler secret put SUPABASE_SERVICE_ROLE_KEY --name nearu` after the code is
+deployed, and the value comes from the build environment, where Workers Builds puts the
+build variables. The result is a real secret binding on the worker, not a plaintext value.
+
+That means `SUPABASE_SERVICE_ROLE_KEY` is set as a **build variable**, not only as a
+runtime variable. It is marked Secret in the build scope so the dashboard masks it.
+
+The two admin secrets are normal runtime variables in the dashboard, because they were
+added before the first build and are already bound.
+
 Cloudflare Workers Builds keeps build variables and runtime variables apart. The
 `NEXT_PUBLIC_` values are inlined into the JavaScript bundle while Next.js compiles, so a value
 missing from the build variables is baked in as undefined and cannot be fixed later.
@@ -50,6 +69,7 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon key>
 NEXT_PUBLIC_PMTILES_URL=https://vqdkfzgqnuornwwmkvlj.supabase.co/storage/v1/object/public/basemap/nearu-lusaka.pmtiles
 NEXT_PUBLIC_NEARU_WHATSAPP=260761038084
 NEXT_PUBLIC_NEARU_EMAIL=hello@nearu.app
+SUPABASE_SERVICE_ROLE_KEY=<service role key>  (secret, build scope, applied to the worker by the deploy step)
 
 RUNTIME (Workers & Pages, nearu, Settings, Variables and secrets)
 SUPABASE_SERVICE_ROLE_KEY=<service role key>   (secret)
