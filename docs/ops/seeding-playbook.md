@@ -29,13 +29,13 @@ The owner's message usually carries four things: their name, a Google Maps locat
 4. **Set the category.** Ten categories plus "Other". If the venue is genuinely mixed, "Other" beats a wrong guess.
 5. **Set area and landmark.** Area is the neighbourhood: Kabulonga, Lusaka CBD, Chelstone, Kafue. Landmark is how someone actually finds the place: "after the Manda Road turnoff". Leave the formal address alone. Zambian directions are landmark directions.
 6. **Set the price.** From (K), To (K), Per. The unit is never guessed for you: per night, per person, per meal, entry, per session, per table, or Not stated.
-7. **Set the hours.** Pick a preset. If nothing fits, take the closest and fix it later. "Not listed" is honest, and a listing with no hours is never hidden by the Open now filter.
+7. **Set the hours and the facilities.** Pick a preset for the hours. If nothing fits, take the closest and fix it later. "Not listed" is honest, and a listing with no hours is never hidden by the Open now filter. Then tick the facilities that are really there, on the chips under the hours: parking, Wi-Fi, air conditioning, pool, live music and the rest. Visitors filter the map on those chips, so a listing with no facilities ticked is a listing nobody can find by facility, and a tick that is not true sends people to the wrong door.
 8. **Check the pin.** The section "2. Check the pin" opens the map on the pasted coordinates, zoomed in. Drag the marker onto the gate, the door, the exact spot, or tap the map to drop it there. The coordinates print under the map; read them back before you save.
 9. **Save the draft.** Tap Save draft. The photo step only appears after this, and a failed upload never loses the listing because the draft is already in the database.
 10. **Photos.** Choose them from the phone. Each one is resized in the browser to 400, 800 and 1600 pixels, then uploaded. One photo is enough to publish; five to fifteen is the aim. One optional clip, 30 MB maximum.
 11. **Send the pin confirmation.** One message: "Is the marker on your gate? Reply yes."
 12. **Publish only after the reply.** Tap "Publish now". If the owner says no, or says the pin is on the other side of the road, move it and ask again. Never publish an unconfirmed pin.
-13. **Send the claim link.** Tap "Create claim link". You get https://nearu.app/claim/<token>. Send it so the owner can keep their own hours and prices right. The token is single-use: once they have used it they ask you, and you make another.
+13. **Send the claim link.** Tap "Create claim link". You get https://nearu.app/claim/<token>. Send it so the owner can keep their own hours, prices, landmark line and details right. The claim page has an hours control, so the owner can set their own opening hours without messaging you. The token is single-use: once they have used it they ask you, and you make another. The name and the phone number are not editable by the owner, because the link travels over WhatsApp. If either is wrong, fix it yourself in the publish tool.
 
 Steps 2 to 10 are the 90 seconds. Steps 11 to 13 wait on the owner, not on your stopwatch.
 
@@ -59,11 +59,14 @@ Cut in this order:
 
 1. The tagline, the owner's own one line. The publish form has no tagline box at the moment. If one gets added, leave it empty first and fill it in when they claim.
 2. The description. There is no description box on the form either. Empty now, filled in later when they claim.
-3. The landmark line, if you cannot get it in one attempt. Ask later.
-4. Photos 2 to 15. One photo is enough to publish.
-5. The clip. Never shoot one on the spot.
+3. The facilities chips. Tick nothing rather than guessing. An unticked chip is a filter that returns nothing, which is honest. A wrong tick sends someone to a door that does not have a pool.
+4. The landmark line, if you cannot get it in one attempt. Ask later.
+5. Photos 2 to 15. One photo is enough to publish.
+6. The clip. Never shoot one on the spot.
 
 Never cut: the name, the category, the pin, the phone number, the price, the hours, one photo, and the pin confirmation message. Those are the listing. The rest is decoration.
+
+The owner can correct their own hours on the claim link, and the claim page has an hours control for exactly that. Set the closest preset rather than leaving the hours blank.
 
 Also never skip the pin confirmation because you are tired. An unconfirmed pin is how the map fills with fakes.
 
@@ -126,6 +129,8 @@ Write the three numbers down every Sunday in a pinned message to yourself, one l
 ## Rules that keep the map honest
 
 - Never publish an unconfirmed pin.
+- A pin outside Greater Lusaka is pulled to the edge of the map area when the draft is saved, and the publish tool tells you that it did it. Greater Lusaka is the whole product. If a venue really is in Ndola, it does not belong on this map.
+- price_band is a display convenience. It is worked out from the low end of the price range, and the public filter matches on the range overlapping the band, not on the band itself. A K400 to K900 listing shows as K301 to K500 and is still found by a visitor filtering K500 and up. Do not hand edit the band.
 - Store the phone as +260 followed by nine digits, with no leading zero. The WhatsApp button on the listing builds a wa.me link from that number, and "0971234567" produces a dead link. "+260971234567" works.
 - Set NEXT_PUBLIC_SITE_URL before you send any claim link. The link is built from it, and it is baked in at build time.
 - Set NEXT_PUBLIC_NEARU_WHATSAPP so claim requests and claim links land in the right inbox.

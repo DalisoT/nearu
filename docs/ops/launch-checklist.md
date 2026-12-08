@@ -54,6 +54,7 @@ That must also return nothing. A number in local format makes the WhatsApp butto
 
 - [ ] 50 or more listings claimed by owners
 - [ ] A claim link opens a page where the owner can change their hours and price
+- [ ] The claim page has an hours control, so the owner can set their own opening hours without messaging anyone
 - [ ] The token stops working after one use
 - [ ] "Claim this place" on a listing opens WhatsApp with the listing reference in it
 
@@ -103,6 +104,22 @@ Not a gate, but do it anyway.
 - [ ] Run the 20-listing WhatsApp check again, on the live URL this time
 - [ ] Fix any listing that got no clicks, then ask that owner what they think is wrong
 - [ ] Start wave 2 if wave 1 is holding
+
+## 9. Reporting and the clip
+
+- [ ] Reporting a listing writes a row in the reports table
+- [ ] A reported listing stops appearing on the map and on its own page
+- [ ] A listing with a clip shows the poster frame first and only plays after a tap, and never plays on its own
+
+Check the first two with:
+
+~~~
+select p.name, r.reason, r.created_at
+from reports r
+join places p on p.id = r.place_id
+order by r.created_at desc
+limit 20;
+~~~
 
 ## Sign-off
 

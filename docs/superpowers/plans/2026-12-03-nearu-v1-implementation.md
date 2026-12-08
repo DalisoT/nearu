@@ -5567,3 +5567,40 @@ git commit -m "docs: add seeding playbook, owner message templates and launch ch
 3. Event map pin behaviour. The plan assumes events show on the venue listing and on /whats-on, with no separate pin.
 4. Price bands. The plan assumes both the band and the exact range are stored, and filtering uses range overlap.
 5. Public versus invite launch. The plan assumes public once waves 1 and 2 are live.
+
+---
+
+## Fix wave — final whole branch review (2026-12-08)
+
+A whole branch review returned zero critical issues, seven important issues and seven minor issues. This wave closes the seven important findings and the minor findings that were in scope. Four findings were deliberately left alone, and one was not applied for a reason given below.
+
+### Closed
+
+| Finding | What changed |
+|---|---|
+| 1. The claim link let a token holder rewrite the listing | `src/lib/claims.ts` decides the write in one pure function, `buildClaimPatch`, and only the fields the spec promises an owner may change are writable: hours, price, landmark and details. The name write and the phone to WhatsApp write are gone. The claim form gained a working hours control: the same HOUR_PRESETS the rest of the app uses, plus a per day override. |
+| 2. The publish tool could not set attributes | `src/components/admin/AttributePicker.tsx` sends the ATTRIBUTES from the catalog through `saveDraft`, so the facilities filter can return something for the first time. |
+| 3. Report was never built | `src/app/api/report/route.ts` writes to the reports table through the public client, so the anonymous insert policy governs the write, and sets the listing to reported with the admin client. `src/components/listing/ReportButton.tsx` asks which of the five problems it is. |
+| 4. The event beacon bypassed RLS and nothing called it | `recordEvent` inserts through the public client and writes only a kind on the allowlist in `src/lib/analytics.ts`. `src/components/listing/ListingOpenBeacon.tsx` records a listing open. |
+| 5. The admin login had no rate limit and the session never expired | `src/lib/admin-rate-limit.ts` locks an address out for fifteen minutes after five wrong tries. The session token carries a nonce and an issued at, is different on every login and expires after twelve hours. `src/app/admin/logout/route.ts` clears the cookie. |
+| 6. Malformed hours could break the map for everybody | `parseTimeToMinutes` returns null for anything that is not a string, and `normaliseWeekHours` validates a week before it is written. Both write paths, the claim and the publish tool, refuse a malformed week instead of storing it. |
+| 7. The public reads carried the claim token hash | The places, media and events repositories select explicit column lists. The claim token hash is now read only by the claim flow, with the service role client. |
+| 8. The env module was dead code | `createPublicClient` and `createAdminClient` validate the configuration once through `src/lib/env.ts`. |
+| 11. The README was stale | It describes what exists and the self hosted Protomaps basemap. |
+| 14. Video was uploaded and never rendered | `src/components/listing/ListingVideo.tsx` shows the poster frame and only loads the clip after a tap. Autoplay is deliberately absent, with the reason in the code. |
+| 15. The original photo was uploaded and thrown away | The uploader no longer sends the original and the server no longer asks for it. |
+| 18. The search radius was unclamped in SQL | `supabase/migrations/202612030003_nearby_radius_clamp.sql` clamps it to 50 km inside the function. |
+| 19. Pins were not held inside Greater Lusaka | The publish tool and the claim both clamp the pin to the bounding box. |
+
+### Left alone on purpose
+
+- **Finding 9, the price band and a wide range.** `bandForRange` takes the low end of the range and the filter matches on range overlap, so a K400 to K900 listing is shown as K301 to K500 and is still found by a K500 and up filter. That is the plan's own algorithm and the spec's open question 4 already documents it. It is now written down in the seeding playbook as a rule, so nobody hand edits the band.
+- **Finding 10, the unbounded row limit.** Finding 18 covers the radius. The limit is left as it is.
+- **Finding 12, the end to end suite.** It needs a live database, and that is documented.
+- **Finding 16, the body size limit against a photo batch.** Finding 15 removes the discarded original, which is what made the batch heavy, and the uploader already sends one photo per request.
+- **Finding 17, the dead exports.** Nothing was removed. `clampToBbox` is now used by the write paths.
+
+### Finding 13 was not applied
+
+The review asked for `serverActions` to move to the top level of `next.config.mjs`. It stays under `experimental`, because the installed Next is 15.5.29 where `serverActions` is still an experiment: `node_modules/next/dist/server/config-schema.js` defines it inside the experimental object and nowhere else, and moving it up makes the build warn "Unrecognized key(s) in object: 'serverActions'" and silently drop the twelve megabyte body limit that the admin photo upload needs. The build prints "Experiments (use with caution): serverActions", which is the honest signal for this version.
+
