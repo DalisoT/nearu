@@ -57,7 +57,7 @@ create table if not exists public.places (
 );
 
 create index if not exists places_geog_gix
-  on public.places using gist ((st_setsrid(st_makepoint(lng, lat), 4326))::geography);
+  on public.places using gist (((st_setsrid(st_makepoint(lng, lat), 4326))::geography));
 create index if not exists places_category_idx on public.places (category);
 create index if not exists places_status_idx on public.places (status);
 create index if not exists places_price_band_idx on public.places (price_band);

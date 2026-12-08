@@ -37,7 +37,7 @@ describe("init migration", () => {
   });
 
   it("indexes the geography column with the same expression the function uses", () => {
-    expect(init).toContain("using gist ((st_setsrid(st_makepoint(lng, lat), 4326))::geography)");
+    expect(init).toContain("using gist (((st_setsrid(st_makepoint(lng, lat), 4326))::geography))");
   });
 
   it("exposes nearby_places as a stable function", () => {
