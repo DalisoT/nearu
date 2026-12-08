@@ -8,6 +8,7 @@ const publicSchema = z.object({
 });
 
 const serverSchema = z.object({
+  NEXT_PUBLIC_SUPABASE_URL: z.string().url(),
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(20)
 });
 

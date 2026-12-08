@@ -32,8 +32,17 @@ describe("parseServerEnv", () => {
     expect(() => parseServerEnv({})).toThrow(/SUPABASE_SERVICE_ROLE_KEY/);
   });
 
+  it("requires the database url", () => {
+    expect(() => parseServerEnv({ SUPABASE_SERVICE_ROLE_KEY: "service-role-key-long-enough-value" })).toThrow(
+      /NEXT_PUBLIC_SUPABASE_URL/
+    );
+  });
+
   it("accepts the full server set", () => {
-    const env = parseServerEnv({ SUPABASE_SERVICE_ROLE_KEY: "service-role-key-long-enough-value" });
+    const env = parseServerEnv({
+      NEXT_PUBLIC_SUPABASE_URL: "https://abcdefgh.supabase.co",
+      SUPABASE_SERVICE_ROLE_KEY: "service-role-key-long-enough-value"
+    });
     expect(env.SUPABASE_SERVICE_ROLE_KEY).toBe("service-role-key-long-enough-value");
   });
 });
