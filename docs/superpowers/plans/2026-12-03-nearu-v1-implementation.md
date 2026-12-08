@@ -4,9 +4,9 @@
 
 **Goal:** Ship Nearu v1 — a map-first PWA that lets Lusaka locals find nearby lodges, hotels, guest houses, motels, locales, restaurants, bars, night clubs, play parks and events, pinned to the exact spot, with real owner photos, real prices, and a one-tap WhatsApp to the owner — plus a mobile admin publish tool that turns an owner's WhatsApp message into a live listing in under 90 seconds.
 
-**Architecture:** A Next.js 15 PWA on Cloudflare Workers (OpenNext), backed by Supabase Postgres + PostGIS + Storage. MapLibre GL renders a self-hosted Protomaps PMTiles extract of Greater Lusaka, served from Cloudflare R2. Nearby search is a PostGIS ST_DWithin radius query exposed as a Postgres function; open-now filtering happens in TypeScript in the API layer so there is exactly one implementation of the hours rules. There are no end-user accounts: favourites live on the device, and owners claim a listing via a signed single-use token delivered over WhatsApp.
+**Architecture:** A Next.js 15 PWA on Cloudflare Workers (OpenNext), backed by Supabase Postgres + PostGIS + Storage. MapLibre GL renders a self-hosted Protomaps PMTiles extract of Greater Lusaka, served from Supabase Storage. Nearby search is a PostGIS ST_DWithin radius query exposed as a Postgres function; open-now filtering happens in TypeScript in the API layer so there is exactly one implementation of the hours rules. There are no end-user accounts: favourites live on the device, and owners claim a listing via a signed single-use token delivered over WhatsApp.
 
-**Tech Stack:** Next.js 15 (App Router), TypeScript, React 19, plain CSS (no Tailwind in v1), Supabase (Postgres + PostGIS + Storage + Auth), MapLibre GL 4 + pmtiles plugin, Vitest, Playwright, Cloudflare Workers via @opennextjs/cloudflare, Cloudflare R2.
+**Tech Stack:** Next.js 15 (App Router), TypeScript, React 19, plain CSS (no Tailwind in v1), Supabase (Postgres + PostGIS + Storage + Auth), MapLibre GL 4 + pmtiles plugin, Vitest, Playwright, Cloudflare Workers via @opennextjs/cloudflare, Supabase Storage for the basemap.
 
 **Source spec:** docs/superpowers/specs/2026-12-03-nearu-v1-design.md
 
@@ -24,7 +24,7 @@ Every task below implicitly includes these. They are copied from the approved sp
 6. **Geographic scope is Greater Lusaka only.** Bounding box lat -15.75 to -15.15, lng 28.05 to 28.80. One city, one metro area.
 7. **A listing must be publishable in under 90 seconds.** The admin publish tool is the critical path of the whole product, not an admin convenience.
 8. **Publish is never automatic.** A listing is created as draft, and only becomes live after the owner confirms the pin in WhatsApp. No listing goes live without an owner pin confirmation.
-9. **No Google Maps tiles or the Google Maps SDK.** Basemap is self-hosted Protomaps PMTiles from R2. Linking out to Google Maps for directions is allowed. Attribution "© OpenStreetMap contributors" is required wherever the basemap is visible.
+9. **No Google Maps tiles or the Google Maps SDK.** Basemap is self-hosted Protomaps PMTiles from Supabase Storage. Linking out to Google Maps for directions is allowed. Attribution "© OpenStreetMap contributors" is required wherever the basemap is visible.
 10. **Open-now filtering happens in TypeScript, in the API layer, not in SQL.** There is exactly one implementation of the hours rules (src/lib/hours.ts) and it is unit tested. Do not add a plpgsql hours function.
 11. **Images are resized client-side in the admin browser to 400px, 800px and 1600px wide.** No sharp, no server-side image pipeline, Next.js image optimisation is disabled (images.unoptimized = true).
 12. **No server-side video transcoding.** The video poster frame is extracted client-side with a video element and a canvas before upload. Maximum one video per place, 30 MB.
@@ -62,7 +62,11 @@ nearu/
 ├─ scripts/
 │  ├─ db-verify.mjs              # asserts schema + RLS are live, exits non-zero if not
 │  ├─ gen-icons.mjs              # writes public/icons/*.png with a hand-rolled PNG encoder
-│  └─ inspect-pmtiles.mjs        # prints vector_layers of the PMTiles extract
+│  ├─ inspect-pmtiles.mjs        # prints vector_layers of the PMTiles extract
+│  ├─ inspect-tile.mjs           # prints the real attribute keys inside one tile
+│  ├─ upload-basemap.mjs         # puts the PMTiles file in Supabase Storage and checks ranges
+│  ├─ upload-fonts.mjs           # puts the map glyph fonts in Supabase Storage
+│  ├─ check-storage.mjs          # checks the place-media bucket exists and is public
 ├─ supabase/
 │  └─ migrations/
 │     ├─ 202612030001_init.sql    # enums, tables, indexes, nearby_places() function
@@ -2670,26 +2674,26 @@ git add src/app/api/places/route.ts src/app/api/places/[slug]/route.ts src/app/a
 git commit -m "feat: add public read API for nearby places, listings and events"
 ~~~
 
-### Task 11: Basemap — PMTiles extract, R2 hosting and MapLibre style
+### Task 11: Basemap — PMTiles extract, storage hosting and MapLibre style
 
 **Files:**
 - Create: scripts/inspect-pmtiles.mjs, public/styles/nearu.json
 
-> **AMENDMENT (plan correction, 2026-12-05).** The Protomaps extract and the R2 bucket cannot be produced yet: this project has no Cloudflare account configured, and the planet extract is a large download. So split this task in two.
-> 1. Do now: write scripts/inspect-pmtiles.mjs, commit a provisional scripts/pmtiles-layers.json holding the Protomaps basemap schema layer names the style uses (land, water, roads, boundaries, buildings, places, pois), write public/styles/nearu.json, and write tests/unit/map-style.test.ts. The guard test then checks that the style only references source layers present in that committed list, which is a real consistency check between the style and the extract.
-> 2. Skip: the pmtiles CLI download, the planet extract, the R2 bucket creation and upload, the layer inspection that overwrites the provisional list, and the font upload. Report DONE_WITH_CONCERNS naming exactly what the owner must still run, with commands.
-> 3. The style's pmtiles source url must be a placeholder, because the R2 public host is not known yet. Use exactly: pmtiles://nearu.invalid/nearu-lusaka.pmtiles. Task 12 patches it at runtime from NEXT_PUBLIC_PMTILES_URL. The guard test must assert this exact placeholder string.
-> 4. The style's glyphs url stays as the absolute https://tiles.nearu.app/fonts/{fontstack}/{range}.pbf value. The owner uploads the two Noto Sans Regular ranges to R2 at nearu-tiles/fonts/NotoSans-Regular/ later.
+> **AMENDMENT (2026-12-05, updated 2026-12-08).** This task was carried out in full, and the basemap is now LIVE. What actually happened differs from the original plan in three ways, all of them corrections.
+> 1. **The basemap is hosted in Supabase Storage, not Cloudflare R2.** The whole Greater Lusaka extract is 6.3 MB, which Supabase Storage serves with correct byte range support and permissive CORS, and R2 was not enabled on the account. A second bucket called basemap holds nearu-lusaka.pmtiles and the glyph fonts. scripts/upload-basemap.mjs creates the bucket, uploads the file and proves that a range request answers 206 with the right bytes.
+> 2. **The real source layer names are not the ones the provisional list guessed.** The extract contains boundaries, buildings, earth, landcover, landuse, places, pois, roads and water. There is no land layer. The ground is drawn from earth, and the style also has to gate the zoom sensitive layers on the min_zoom property the features carry. scripts/inspect-tile.mjs prints the real attribute keys of a tile, and scripts/pmtiles-layers.json is now generated from the extract rather than guessed.
+> 3. **The font stack is named with a space.** The fonts live at basemaps-assets/fonts/Noto Sans Regular/, so the style asks for ["Noto Sans Regular"], not ["NotoSans-Regular"]. The glyphs url carries the token __NEARU_GLYPHS__ and the map component replaces it at runtime from NEXT_PUBLIC_PMTILES_URL, so the storage host is only known in one place.
+> The extract was taken at max zoom 14, not 12, because the same file serves the online map and the offline pack, and z12 would make the online map blocky. At 6.3 MB the whole basemap is still small enough to cache offline on a metered connection.
 
 > **AMENDMENT (plan correction, 2026-12-05).** Two changes to this task.
-> 1. Extract at **max-zoom 12**, not 14. Use: tools\pmtiles.exe extract https://build.protomaps.com/<planet-date>.pmtiles nearu-lusaka.pmtiles --bbox=28.05,-15.75,28.80,-15.15 --min-zoom=6 --max-zoom=12. A z14 extract of this area runs to hundreds of megabytes; z12 is a few megabytes, and that small size is what makes the offline pack in Task 18 downloadable on metered data. At z12 the basemap is coarse offline, but the place pins are our own GeoJSON and stay pin-sharp at any zoom.
-> 2. The style glyphs URL must be served by us. Download the Protomaps font ranges from https://protomaps.github.io/basemaps-assets/fonts/NotoSans-Regular/ (0-255.pbf and 256-511.pbf), upload them to R2 at nearu-tiles/fonts/NotoSans-Regular/, and keep glyphs as https://tiles.nearu.app/fonts/{fontstack}/{range}.pbf. If the fonts cannot be fetched, delete the place-labels layer from the style: it is the only layer that needs glyphs and the map still renders without it.
+> 1. Extract at **max zoom 14**: tools\pmtiles.exe extract https://build.protomaps.com/<planet-date>.pmtiles nearu-lusaka.pmtiles --bbox=28.05,-15.75,28.80,-15.15 --minzoom=6 --maxzoom=14. The result is 6.3 MB, which is small enough to cache offline and detailed enough for the online map.
+> 2. The style glyphs are served by us out of Supabase Storage. The font ranges come from https://protomaps.github.io/basemaps-assets/fonts/Noto%20Sans%20Regular/0-255.pbf and 256-511.pbf, and scripts/upload-fonts.mjs puts them in the basemap bucket under fonts/Noto Sans Regular/.
 - Create: scripts/pmtiles-layers.json (committed snapshot of the source-layer names)
 - Test: tests/unit/map-style.test.ts
 
 **Interfaces:**
 - Consumes: LUSAKA_BBOX and tileUrlsForBbox from src/lib/geo.ts
-- Produces: public/styles/nearu.json, a MapLibre style whose single source is a pmtiles source pointing at the R2-hosted PMTiles file. The map component in Task 12 loads that style by path.
+- Produces: public/styles/nearu.json, a MapLibre style whose single source is a pmtiles source pointing at the PMTiles file in Supabase Storage. The map component in Task 12 loads that style by path and patches the source and glyph hosts at runtime.
 
 - [ ] **Step 1: Get the pmtiles CLI**
 
@@ -2701,10 +2705,10 @@ cmd.exe /c "tools\pmtiles.exe --help"
 
 - [ ] **Step 2: Extract Greater Lusaka from the Protomaps planet build**
 
-The Protomaps planet file is published daily at https://build.protomaps.com/. Open that index in a browser and copy the URL of the most recent planet build, for example https://build.protomaps.com/20261203.pmtiles. Then extract our bounding box using range requests, so the whole planet is never downloaded:
+The Protomaps planet file is published daily at https://build.protomaps.com/YYYYMMDD.pmtiles, with no dashes in the date. For example https://build.protomaps.com/20261208.pmtiles is the build for 8 December 2026. It is around 140 GB, but the extraction below pulls only the byte ranges for our bounding box, so the whole planet is never downloaded. The pmtiles CLI flags are spelled WITHOUT a hyphen: --minzoom and --maxzoom, not --min-zoom and --max-zoom. The Windows binary is at https://github.com/protomaps/go-pmtiles/releases/latest and is copied to tools/pmtiles.exe. Then extract our bounding box:
 
 ~~~
-cmd.exe /c "tools\pmtiles.exe extract https://build.protomaps.com/<planet-date>.pmtiles nearu-lusaka.pmtiles --bbox=28.05,-15.75,28.80,-15.15 --min-zoom=6 --max-zoom=14"
+cmd.exe /c "tools\pmtiles.exe extract https://build.protomaps.com/<planet-date>.pmtiles nearu-lusaka.pmtiles --bbox=28.05,-15.75,28.80,-15.15 --minzoom=6 --maxzoom=14"
 ~~~
 
 Confirm the output exists and is not tiny:
@@ -2713,7 +2717,7 @@ Confirm the output exists and is not tiny:
 cmd.exe /c "dir nearu-lusaka.pmtiles"
 ~~~
 
-If https://build.protomaps.com/ is unreachable, fall back to a MapTiler free account: set NEXT_PUBLIC_MAPTILER_KEY in .env.local, replace the pmtiles source in public/styles/nearu.json with a raster source, and note the fallback in the commit message. Everything downstream is unchanged because the map component reads the style file, not a tile provider.
+If https://build.protomaps.com/ is unreachable, fall back to a MapTiler free account: set NEXT_PUBLIC_MAPTILER_KEY in .env.local, replace the pmtiles source in public/styles/nearu.json with a raster source, and note the fallback in the commit message. Everything downstream is unchanged because the map component reads the style file, not a tile provider. This has not been needed: the extract was taken from the 8 December 2026 build and uploaded to Supabase Storage.
 
 - [ ] **Step 3: Host the extract on R2**
 

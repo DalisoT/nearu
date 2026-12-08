@@ -44,14 +44,26 @@ function pmtilesHost(): string {
 }
 
 /**
+ * The glyphs live in the same storage bucket as the basemap, under the
+ * folder the fonts are uploaded to. The style carries a token so the host
+ * only has to be known in one place.
+ */
+const GLYPHS_TOKEN = "__NEARU_GLYPHS__";
+
+function glyphsBase(host: string): string {
+  return "https://" + host + "/storage/v1/object/public/basemap/fonts";
+}
+
+/**
  * MapLibre takes a style object as well as a style url. The committed style
- * ships a placeholder source url, so the configured host is swapped in before
- * the style is handed over.
+ * ships a placeholder source url and a placeholder glyphs token, so the
+ * configured host is swapped in before the style is handed over.
  */
 function nearuStyleFor(host: string): maplibregl.StyleSpecification {
   const basemap = importedStyle.sources.nearu as maplibregl.VectorSourceSpecification;
   return {
     ...importedStyle,
+    glyphs: importedStyle.glyphs.replace(GLYPHS_TOKEN, glyphsBase(host)),
     sources: {
       ...importedStyle.sources,
       nearu: {

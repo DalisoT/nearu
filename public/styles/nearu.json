@@ -1,7 +1,7 @@
 {
   "version": 8,
   "name": "Nearu",
-  "glyphs": "https://tiles.nearu.app/fonts/{fontstack}/{range}.pbf",
+  "glyphs": "__NEARU_GLYPHS__/{fontstack}/{range}.pbf",
   "sources": {
     "nearu": {
       "type": "pmtiles",
@@ -16,27 +16,83 @@
       "paint": { "background-color": "#EEF1F0" }
     },
     {
-      "id": "land",
+      "id": "earth",
       "type": "fill",
       "source": "nearu",
-      "source-layer": "land",
+      "source-layer": "earth",
       "paint": { "fill-color": "#F6F7F5" }
+    },
+    {
+      "id": "landcover",
+      "type": "fill",
+      "source": "nearu",
+      "source-layer": "landcover",
+      "filter": ["<=", ["coalesce", ["get", "min_zoom"], 0], ["zoom"]],
+      "paint": { "fill-color": "#E6EDE1", "fill-opacity": 0.9 }
+    },
+    {
+      "id": "landuse",
+      "type": "fill",
+      "source": "nearu",
+      "source-layer": "landuse",
+      "filter": ["<=", ["coalesce", ["get", "min_zoom"], 0], ["zoom"]],
+      "paint": { "fill-color": "#EDEBE4", "fill-opacity": 0.8 }
     },
     {
       "id": "water",
       "type": "fill",
       "source": "nearu",
       "source-layer": "water",
+      "filter": ["<=", ["coalesce", ["get", "min_zoom"], 0], ["zoom"]],
       "paint": { "fill-color": "#BFD9E4" }
     },
     {
-      "id": "roads",
+      "id": "boundaries",
+      "type": "line",
+      "source": "nearu",
+      "source-layer": "boundaries",
+      "filter": ["<=", ["coalesce", ["get", "min_zoom"], 0], ["zoom"]],
+      "paint": {
+        "line-color": "#C3CCC8",
+        "line-width": 1,
+        "line-dasharray": [3, 2]
+      }
+    },
+    {
+      "id": "roads-minor",
       "type": "line",
       "source": "nearu",
       "source-layer": "roads",
+      "filter": ["<=", ["coalesce", ["get", "min_zoom"], 0], ["zoom"]],
       "paint": {
-        "line-color": "#D8DEDA",
-        "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.5, 14, 4]
+        "line-color": "#D7DEDA",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.4, 14, 2.5]
+      }
+    },
+    {
+      "id": "roads-major",
+      "type": "line",
+      "source": "nearu",
+      "source-layer": "roads",
+      "filter": [
+        "all",
+        ["<=", ["coalesce", ["get", "min_zoom"], 0], ["zoom"]],
+        ["in", ["get", "kind_detail"], "primary", "secondary", "motorway"]
+      ],
+      "paint": {
+        "line-color": "#BFC9C3",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.8, 14, 5]
+      }
+    },
+    {
+      "id": "buildings",
+      "type": "fill",
+      "source": "nearu",
+      "source-layer": "buildings",
+      "filter": ["<=", ["coalesce", ["get", "min_zoom"], 0], ["zoom"]],
+      "paint": {
+        "fill-color": "#E3E7E2",
+        "fill-outline-color": "#D9DEDA"
       }
     },
     {
@@ -44,12 +100,40 @@
       "type": "symbol",
       "source": "nearu",
       "source-layer": "places",
+      "filter": ["<=", ["coalesce", ["get", "min_zoom"], 0], ["zoom"]],
       "layout": {
         "text-field": ["get", "name"],
-        "text-size": 12,
-        "text-font": ["NotoSans-Regular"]
+        "text-size": [
+          "match",
+          ["get", "kind"],
+          "country", 17,
+          "region", 15,
+          "city", 14,
+          "town", 13,
+          "locality", 12,
+          "neighbourhood", 11,
+          11
+        ],
+        "text-font": ["Noto Sans Regular"],
+        "text-anchor": "top",
+        "text-allow-overlap": false
       },
-      "paint": { "text-color": "#5C6B67" }
+      "paint": { "text-color": "#4F5F5A", "text-halo-color": "#FFFFFF", "text-halo-width": 1.2 }
+    },
+    {
+      "id": "poi-labels",
+      "type": "symbol",
+      "source": "nearu",
+      "source-layer": "pois",
+      "filter": ["<=", ["coalesce", ["get", "min_zoom"], 0], ["zoom"]],
+      "layout": {
+        "text-field": ["get", "name"],
+        "text-size": 10,
+        "text-font": ["Noto Sans Regular"],
+        "text-anchor": "top",
+        "text-allow-overlap": false
+      },
+      "paint": { "text-color": "#6B7A75", "text-halo-color": "#FFFFFF", "text-halo-width": 1 }
     }
   ]
 }

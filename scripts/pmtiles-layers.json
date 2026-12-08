@@ -1,7 +1,9 @@
 [
   "boundaries",
   "buildings",
-  "land",
+  "earth",
+  "landcover",
+  "landuse",
   "places",
   "pois",
   "roads",
