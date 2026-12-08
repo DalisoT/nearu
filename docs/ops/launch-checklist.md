@@ -109,11 +109,11 @@ bundle at this moment, so a value that is missing here is baked in as undefined 
 fixed by setting it later.
 
 ~~~
-NEXT_PUBLIC_SITE_URL=https://nearu.<your-subdomain>.workers.dev
-NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+NEXT_PUBLIC_SITE_URL=https://nearu.mwanawamungoni1000.workers.dev
+NEXT_PUBLIC_SUPABASE_URL=https://vqdkfzgqnuornwwmkvlj.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon key>
-NEXT_PUBLIC_PMTILES_URL=https://<project-ref>.supabase.co/storage/v1/object/public/basemap/nearu-lusaka.pmtiles
-NEXT_PUBLIC_NEARU_WHATSAPP=260XXXXXXXXX
+NEXT_PUBLIC_PMTILES_URL=https://vqdkfzgqnuornwwmkvlj.supabase.co/storage/v1/object/public/basemap/nearu-lusaka.pmtiles
+NEXT_PUBLIC_NEARU_WHATSAPP=260761038084
 NEXT_PUBLIC_NEARU_EMAIL=hello@nearu.app
 ~~~
 
@@ -128,9 +128,9 @@ ADMIN_SESSION_SECRET=<a long random string>  (secret)
 Set the NEXT_PUBLIC ones in both places. The build reads them at compile time, and the same
 values are harmless at runtime.
 
-The site address is not a guess: open any worker you already run, such as fciaz, and read its
-address. The subdomain is the same for every worker on the account, so the address here is that
-subdomain with nearu in front of it.
+The site address is not a guess: the account subdomain is `mwanawamungoni1000`, so the live
+address is `https://nearu.mwanawamungoni1000.workers.dev`. It is baked in at build time, so a
+change to it means a rebuild.
 
 
 - [ ] NEXT_PUBLIC_SITE_URL is set, and it was set before the build, because it is baked in at build time
@@ -140,6 +140,9 @@ subdomain with nearu in front of it.
 - [ ] A range request against that URL answers 206 with the right bytes, not a 200 with the whole file
 - [ ] NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY are set
 - [ ] The build is deployed, and the deployed site opens on the public URL
+
+The build settings and the two variable lists live in `docs/ops/deploy-to-cloudflare.md`.
+Read that before touching the dashboard.
 
 ## 8. The week after launch
 

@@ -27,3 +27,6 @@ playwright/.cache/
 tools/
 
 scripts/probe-sql.mjs
+
+scripts/read-env-secret.mjs
+scripts/_patch-*.mjs
