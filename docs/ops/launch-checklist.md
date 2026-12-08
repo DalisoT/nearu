@@ -102,6 +102,37 @@ Expect no rows back. Row level security is a filter rather than a switch, so a t
 
 ## 7. The environment is set
 
+Cloudflare Workers Builds keeps two sets of variables and they are not the same thing.
+
+**Build variables** - read while Next.js compiles. Every NEXT_PUBLIC_ value is inlined into the
+bundle at this moment, so a value that is missing here is baked in as undefined and cannot be
+fixed by setting it later.
+
+~~~
+NEXT_PUBLIC_SITE_URL=https://nearu.<your-subdomain>.workers.dev
+NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon key>
+NEXT_PUBLIC_PMTILES_URL=https://<project-ref>.supabase.co/storage/v1/object/public/basemap/nearu-lusaka.pmtiles
+NEXT_PUBLIC_NEARU_WHATSAPP=260XXXXXXXXX
+NEXT_PUBLIC_NEARU_EMAIL=hello@nearu.app
+~~~
+
+**Production variables** - read when the worker runs.
+
+~~~
+SUPABASE_SERVICE_ROLE_KEY=<service role key>   (secret)
+ADMIN_PASSWORD=<the passphrase>              (secret)
+ADMIN_SESSION_SECRET=<a long random string>  (secret)
+~~~
+
+Set the NEXT_PUBLIC ones in both places. The build reads them at compile time, and the same
+values are harmless at runtime.
+
+The site address is not a guess: open any worker you already run, such as fciaz, and read its
+address. The subdomain is the same for every worker on the account, so the address here is that
+subdomain with nearu in front of it.
+
+
 - [ ] NEXT_PUBLIC_SITE_URL is set, and it was set before the build, because it is baked in at build time
 - [ ] NEXT_PUBLIC_NEARU_WHATSAPP is set to the WhatsApp Business number
 - [ ] NEXT_PUBLIC_PMTILES_URL points at the hosted PMTiles file, which is the public URL of the basemap bucket
