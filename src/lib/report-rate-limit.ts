@@ -10,6 +10,12 @@
  * hour, and a competitor knocking a rival off the map can only do it thirty
  * times an hour, every one of which the operator can undo from the
  * moderation queue in one click.
+ *
+ * The counter lives in the memory of the running instance. On a busy edge
+ * network a request can land on another instance, so this slows a flood
+ * down without pretending to stop it. That is enough here, because the
+ * moderation queue is the real answer to a report that should not have been
+ * made.
  */
 
 export const REPORT_WINDOW_MS = 60 * 60 * 1000;

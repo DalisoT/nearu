@@ -21,7 +21,6 @@ import { isReportResolution, statusForResolution, type ReportResolution } from "
  */
 export async function resolveReport(
   reportId: string,
-  placeId: string,
   resolution: ReportResolution
 ): Promise<void> {
   await requireAdmin();
@@ -31,6 +30,26 @@ export async function resolveReport(
 
   const admin = createAdminClient();
   const status = statusForResolution(resolution);
+
+  // The report row says which listing it is about, so the listing is taken
+  // from there and not from the form. A report and a listing that do not
+  // belong together cannot be put in the same request.
+  const { data: report, error: lookupError } = await admin
+    .from("reports")
+    .select("id, place_id, resolved_at")
+    .eq("id", reportId)
+    .maybeSingle();
+  if (lookupError) {
+    console.error("Could not read report " + reportId + ": " + lookupError.message);
+    redirect("/admin/reports?error=" + encodeURIComponent("The report could not be read. Try again."));
+  }
+  if (!report) {
+    redirect("/admin/reports?error=" + encodeURIComponent("That report could not be found."));
+  }
+  if (report.resolved_at) {
+    redirect("/admin/reports?error=" + encodeURIComponent("That report has already been dealt with."));
+  }
+  const placeId = report.place_id;
 
   const { data: updated, error: placeError } = await admin
     .from("places")

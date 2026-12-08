@@ -72,10 +72,10 @@ export default async function AdminReportsPage({
                   <td>{timeAgo(row.created_at)}</td>
                   <td>
                     <div className="report-actions">
-                      <form action={resolveReport.bind(null, row.id, row.place_id, "restore")}>
+                      <form action={resolveReport.bind(null, row.id, "restore")}>
                         <button type="submit">Put back on the map</button>
                       </form>
-                      <form action={resolveReport.bind(null, row.id, row.place_id, "hide")}>
+                      <form action={resolveReport.bind(null, row.id, "hide")}>
                         <button type="submit">Hide this listing</button>
                       </form>
                     </div>
