@@ -40,6 +40,9 @@ export function buildEventMeta(input: Record<string, unknown> | null): Record<st
   return meta;
 }
 
+/** Whether the event was written. */
+export type EventResult = { ok: true } | { ok: false; error: string };
+
 /**
  * Record one event.
  *
@@ -47,23 +50,35 @@ export function buildEventMeta(input: Record<string, unknown> | null): Record<st
  * policy is what governs the write, the same way it governs a report. The
  * service role key is not used here, because this path is reached from an
  * unauthenticated request.
+ *
+ * The result of the write is checked. The database client does not throw
+ * when a grant or a policy refuses a write, it hands back an error object,
+ * so a write that was refused has to be looked at. When the write fails the
+ * failure is logged and reported back, and nothing else in the app is
+ * allowed to break over it: a tracking beacon is not worth a broken page.
  */
 export async function recordEvent(
   kind: string,
   placeId?: string | null,
   target?: string | null,
   meta?: Record<string, unknown>
-): Promise<void> {
-  if (!isEventKind(kind)) return;
+): Promise<EventResult> {
+  if (!isEventKind(kind)) return { ok: false, error: "Unknown event kind" };
   try {
     const client = createPublicClient();
-    await client.from("analytics_events").insert({
+    const { error } = await client.from("analytics_events").insert({
       kind,
       place_id: placeId ?? null,
       target: target ?? null,
       meta: meta ?? {}
     });
+    if (error) {
+      console.error("recordEvent was refused by the database: " + error.message);
+      return { ok: false, error: error.message };
+    }
+    return { ok: true };
   } catch (error) {
     console.error("recordEvent failed", error);
+    return { ok: false, error: error instanceof Error ? error.message : "Unknown error" };
   }
 }

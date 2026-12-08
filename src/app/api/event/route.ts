@@ -12,12 +12,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: false, error: "Unknown event kind" }, { status: 400 });
     }
 
-    await recordEvent(
+    const result = await recordEvent(
       kind,
       typeof body?.placeId === "string" ? body.placeId : null,
       typeof body?.target === "string" ? body.target : null,
       buildEventMeta(body?.meta ?? null)
     );
+
+    // A write that was refused is a failure, and saying it was fine would
+    // hide a broken grant or a missing policy. The reason is logged on the
+    // server; the caller is told only that it did not land.
+    if (!result.ok) {
+      return NextResponse.json({ ok: false, error: "The event could not be recorded" }, { status: 500 });
+    }
     return NextResponse.json({ ok: true });
   } catch {
     return NextResponse.json({ ok: false }, { status: 400 });
