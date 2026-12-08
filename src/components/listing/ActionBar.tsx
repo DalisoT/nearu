@@ -1,6 +1,7 @@
 "use client";
 
 import { claimLink, shareLink } from "../../lib/whatsapp";
+import { ReportButton } from "./ReportButton";
 
 interface Props {
   id: string;
@@ -32,6 +33,7 @@ export function ActionBar({ id, name, slug, phone, whatsapp }: Props) {
       </a>
       <a className="action" href={shareLink(url, name + " on Nearu")}>Share</a>
       <a className="action subtle" href={claimLink(id)}>Claim this place</a>
+      <ReportButton placeId={id} />
     </div>
   );
 }
