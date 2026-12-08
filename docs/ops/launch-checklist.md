@@ -57,6 +57,7 @@ That must also return nothing. A number in local format makes the WhatsApp butto
 - [ ] The claim page has an hours control, so the owner can set their own opening hours without messaging anyone
 - [ ] The token stops working after one use
 - [ ] "Claim this place" on a listing opens WhatsApp with the listing reference in it
+- [ ] Known v1 limitation, told to every owner: the claim link changes the hours, the price, the landmark line and the details, but it does not change the photos. A photo change comes to the operator over WhatsApp and is uploaded in the publish tool
 
 ## 4. It works on a cheap phone with no signal
 

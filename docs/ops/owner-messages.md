@@ -46,9 +46,15 @@ Use the link that the "Create claim link" button gives you. It works once.
 >
 > https://nearu.app/claim/<token>
 >
-> Use it to change your hours, price and photos yourself. No app, no sign up. If it stops working, reply here and I'll send a new one.
+> Use it to change your hours, your price, how to find you and your details. No app, no sign up. If it stops working, reply here and I'll send a new one.
 
 When an owner taps "Claim this place" on their listing, WhatsApp opens with "I want to claim the Nearu listing <id>. Please send me an edit link." That is a claim request. Reply with this message.
+
+**What the claim link does not do: it does not change the photos.** The claim page has no photo upload in v1. An owner who sends a new photo does it here, over WhatsApp, and you upload it in the publish tool. Say this when you send the link, so nobody waits for a button that is not there:
+
+> The link changes your hours, your price, how to find you and your details. Photos come to me here on WhatsApp and I put them up for you.
+
+That sentence saves the awkward "where is the photo button" message.
 
 ## 5. Weekly check-in
 
