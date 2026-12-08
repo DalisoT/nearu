@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { applyClaim, type ClaimPayload } from "../../../lib/claims";
+import { claimNoticeText } from "../../../lib/claim-notices";
 
 export async function POST(request: Request) {
   try {
@@ -19,7 +20,11 @@ export async function POST(request: Request) {
       const status = result.code === "invalid_token" ? 404 : result.code === "invalid_input" ? 400 : 500;
       return NextResponse.json({ error: result.error }, { status });
     }
-    return NextResponse.json({ ok: true, slug: result.slug });
+    return NextResponse.json({
+      ok: true,
+      slug: result.slug,
+      notices: result.notices.map(claimNoticeText)
+    });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
     return NextResponse.json({ error: message }, { status: 500 });

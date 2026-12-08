@@ -54,6 +54,10 @@ a { color: inherit; }
 .claim-hours-days { display: grid; gap: 6px; margin: 8px 0; }
 .claim-hours-day { display: grid; grid-template-columns: 1fr 90px 90px; gap: 8px; align-items: center; }
 .claim-hours-label { font-size: 13px; color: var(--muted); }
+.claim-saved { margin: 0 0 12px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.claim-saved p { margin: 0 0 6px; }
+.claim-notice { margin: 12px 0; padding: 12px; border: 1px solid var(--line); border-left: 3px solid var(--brand); border-radius: 12px; background: var(--surface); }
+.claim-notice p { margin: 0 0 6px; font-size: 14px; }
 .map-unavailable { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 16px; text-align: center; color: var(--muted); font-size: 14px; }
 .admin-reports table { width: 100%; border-collapse: collapse; margin-top: 12px; }
 .admin-reports td { padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; font-size: 14px; }

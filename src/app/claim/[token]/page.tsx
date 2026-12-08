@@ -1,9 +1,11 @@
 import { notFound, redirect } from "next/navigation";
 import { priceUnitLabel } from "../../../lib/catalog";
 import { applyClaim, findPlaceByClaimToken } from "../../../lib/claims";
-import { DAY_ORDER, HOUR_PRESETS, formatHours, normaliseWeekHours, type WeekHours } from "../../../lib/hours";
+import { DAY_ORDER, HOUR_PRESETS, formatHours, readWeekHours, type WeekHours } from "../../../lib/hours";
 import { formatPrice } from "../../../lib/price";
+import { formatClaimNotices, parseClaimNotices } from "../../../lib/claim-notices";
 import { ClaimHoursPicker } from "../../../components/listing/ClaimHoursPicker";
+import { ClaimNoticePanel } from "../../../components/listing/ClaimNoticePanel";
 
 export const dynamic = "force-dynamic";
 
@@ -12,18 +14,35 @@ export default async function ClaimPage({
   searchParams
 }: {
   params: Promise<{ token: string }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; saved?: string; slug?: string; notices?: string | string[] }>;
 }) {
-  const [{ token }, { error: errorParam }] = await Promise.all([params, searchParams]);
-  const errorMessage = typeof errorParam === "string" ? errorParam : null;
+  const [{ token }, search] = await Promise.all([params, searchParams]);
+  const errorMessage = typeof search.error === "string" ? search.error : null;
+
+  // The claim is done and the token is spent, so there is no listing to look
+  // up any more. The owner is told what was saved and what was left out.
+  if (search.saved === "1") {
+    return (
+      <main className="claim-page">
+        <h1>Your listing is updated</h1>
+        <p>Everything you changed has been saved.</p>
+        <ClaimNoticePanel notices={parseClaimNotices(search.notices)} />
+        {typeof search.slug === "string" && search.slug !== "" ? (
+          <p>
+            <a href={"/p/" + search.slug}>See your listing</a>
+          </p>
+        ) : null}
+      </main>
+    );
+  }
 
   const place = await findPlaceByClaimToken(token);
   if (!place) notFound();
 
-  // The stored hours are checked before they are shown. A row left over from
+  // The stored hours are read before they are shown. A row left over from
   // before the hours validation existed must not be posted back at the
   // server, or the owner would never be able to claim their own listing.
-  const hours = normaliseWeekHours(place.hours) ?? {};
+  const hours = readWeekHours(place.hours)?.hours ?? {};
   const preset = HOUR_PRESETS.find((candidate) => hoursKey(candidate.hours) === hoursKey(hours));
   const hoursSummary = preset ? preset.label : formatHours(hours) || "not listed";
   const status = place.status;
@@ -43,7 +62,22 @@ export default async function ClaimPage({
     if (!result.ok) {
       redirect("/claim/" + encodeURIComponent(token) + "?error=" + encodeURIComponent(result.error));
     }
-    redirect(status === "live" ? "/p/" + result.slug : "/");
+
+    // The owner is sent to their listing, with a note about anything that
+    // was left out. A listing that is not live yet has no page to send them
+    // to, so they get the confirmation here instead.
+    const notices = formatClaimNotices(result.notices);
+    if (status === "live") {
+      const query = new URLSearchParams();
+      query.set("updated", "1");
+      if (notices !== "") query.set("notices", notices);
+      redirect("/p/" + result.slug + "?" + query.toString());
+    }
+    const query = new URLSearchParams();
+    query.set("saved", "1");
+    query.set("slug", result.slug);
+    if (notices !== "") query.set("notices", notices);
+    redirect("/claim/" + encodeURIComponent(token) + "?" + query.toString());
   }
 
   return (

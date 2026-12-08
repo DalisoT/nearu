@@ -24,7 +24,7 @@ function payload(overrides: Partial<ClaimPayload> = {}): ClaimPayload {
 describe("buildClaimPatch", () => {
   it("does not let an owner change the name of the listing", () => {
     const built = buildClaimPatch(
-      payload({ name: "Somebody Elses Lodge", phone: "+260971111111" } as ClaimPayload),
+      payload({ name: "Somebody Elses Lodge", phone: "+260971111111" } as unknown as ClaimPayload),
       current
     );
     expect(built.ok).toBe(true);
@@ -35,7 +35,7 @@ describe("buildClaimPatch", () => {
 
   it("does not repoint the WhatsApp button at another number", () => {
     const built = buildClaimPatch(
-      payload({ phone: "+260971111111" } as ClaimPayload),
+      payload({ phone: "+260971111111" } as unknown as ClaimPayload),
       current
     );
     expect(built.ok).toBe(true);
@@ -93,12 +93,14 @@ describe("buildClaimPatch", () => {
     expect(built.patch.hours).toEqual({ mon: { open: "08:00", close: "17:00" } });
   });
 
-  it("refuses a malformed week of hours instead of storing it", () => {
+  it("refuses a week where nothing at all can be read", () => {
     const broken = payload({ hours: { mon: { open: "eight", close: "five" } } });
     const built = buildClaimPatch(broken, current);
     expect(built.ok).toBe(false);
     if (built.ok) return;
     expect(built.code).toBe("invalid_input");
+    // The owner is told which day was wrong.
+    expect(built.error).toMatch(/Monday/);
   });
 
   it("refuses a week where the open time is missing", () => {
@@ -118,14 +120,65 @@ describe("buildClaimPatch", () => {
     expect(built.patch.hours).toEqual({ thu: { open: "18:00", close: "03:00" } });
   });
 
-  it("puts the pin back inside Greater Lusaka", () => {
+  it("keeps the days it can read when one day is half filled", () => {
+    const built = buildClaimPatch(
+      payload({
+        hours: {
+          mon: { open: "08:00", close: "17:00" },
+          tue: { open: "09:00", close: "" }
+        }
+      }),
+      current
+    );
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(built.patch.hours).toEqual({ mon: { open: "08:00", close: "17:00" } });
+    expect(built.notices).toEqual([{ code: "hours_left_out", days: ["tue"] }]);
+  });
+
+  it("keeps the other days when a whole day cannot be read", () => {
+    const built = buildClaimPatch(
+      payload({
+        hours: {
+          mon: { open: "08:00", close: "17:00" },
+          tue: { open: "nine", close: "five" }
+        }
+      }),
+      current
+    );
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(built.patch.hours).toEqual({ mon: { open: "08:00", close: "17:00" } });
+    expect(built.notices).toEqual([{ code: "hours_left_out", days: ["tue"] }]);
+  });
+
+  it("says which day was half filled when nothing is left", () => {
+    const built = buildClaimPatch(payload({ hours: { tue: { open: "09:00", close: "" } } }), current);
+    expect(built.ok).toBe(false);
+    if (built.ok) return;
+    expect(built.error).toMatch(/Tuesday/);
+    expect(built.error).toMatch(/closing time/i);
+  });
+
+  it("does not move a pin that is outside Greater Lusaka", () => {
+    // A legacy row outside the area, say Ndola. Moving it to the edge of
+    // the box would put the business somewhere nobody chose.
     const outside: ClaimablePlace = { ...current, lat: -12.8, lng: 28.5 };
     const built = buildClaimPatch(payload(), outside);
     expect(built.ok).toBe(true);
     if (!built.ok) return;
-    expect(built.patch.lat).toBeGreaterThanOrEqual(LUSAKA_BBOX.minLat);
-    expect(built.patch.lat).toBeLessThanOrEqual(LUSAKA_BBOX.maxLat);
-    expect(built.patch.lng).toBeGreaterThanOrEqual(LUSAKA_BBOX.minLng);
-    expect(built.patch.lng).toBeLessThanOrEqual(LUSAKA_BBOX.maxLng);
+    expect(built.patch).not.toHaveProperty("lat");
+    expect(built.patch).not.toHaveProperty("lng");
+    expect(built.notices).toEqual([{ code: "pin_outside_map" }]);
+  });
+
+  it("says nothing about the pin when it is inside Greater Lusaka", () => {
+    const built = buildClaimPatch(payload(), current);
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(built.patch).not.toHaveProperty("lat");
+    expect(built.patch).not.toHaveProperty("lng");
+    expect(built.notices).toEqual([]);
+    expect(current.lat).toBeGreaterThan(LUSAKA_BBOX.minLat);
   });
 });

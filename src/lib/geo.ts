@@ -36,6 +36,21 @@ export function haversineKm(a: LatLng, b: LatLng): number {
   return 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
+/**
+ * Whether a point sits inside the box.
+ *
+ * A point on the edge counts as inside. The map draws the edge of the area,
+ * so a pin exactly on the edge is still on the map.
+ */
+export function isInsideBbox(point: LatLng, bbox: BBox): boolean {
+  return (
+    point.lat >= bbox.minLat &&
+    point.lat <= bbox.maxLat &&
+    point.lng >= bbox.minLng &&
+    point.lng <= bbox.maxLng
+  );
+}
+
 export function clampToBbox(point: LatLng, bbox: BBox): LatLng {
   return {
     lat: Math.min(Math.max(point.lat, bbox.minLat), bbox.maxLat),

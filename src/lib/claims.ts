@@ -19,10 +19,11 @@
 import { PRICE_UNITS } from "./catalog";
 import { hashClaimToken, verifyClaimToken } from "./claim-token";
 import { bandForRange } from "./price";
-import { LUSAKA_BBOX, clampToBbox } from "./geo";
-import { normaliseWeekHours, type WeekHours } from "./hours";
+import { LUSAKA_BBOX, isInsideBbox } from "./geo";
+import { readWeekHours, type HoursProblem, type WeekHours } from "./hours";
 import { createAdminClient } from "./supabase/admin";
 import { getPlaceByIdForAdmin, updatePlace } from "./supabase/places";
+import type { ClaimNotice } from "./claim-notices";
 
 export const INVALID_CLAIM_LINK = "This link is no longer valid";
 
@@ -46,7 +47,7 @@ export interface ClaimPayload {
 export type ClaimErrorCode = "invalid_token" | "invalid_input" | "server_error";
 
 export type ClaimResult =
-  | { ok: true; slug: string }
+  | { ok: true; slug: string; notices: ClaimNotice[] }
   | { ok: false; error: string; code: ClaimErrorCode };
 
 export interface ClaimablePlace {
@@ -88,7 +89,7 @@ export async function findPlaceByClaimToken(token: string): Promise<ClaimablePla
 }
 
 export type ClaimPatchResult =
-  | { ok: true; patch: Record<string, unknown> }
+  | { ok: true; patch: Record<string, unknown>; notices: ClaimNotice[] }
   | { ok: false; code: ClaimErrorCode; error: string };
 
 /**
@@ -104,7 +105,7 @@ export function buildClaimPatch(payload: ClaimPayload, current: ClaimablePlace):
     return {
       ok: false,
       code: "invalid_input",
-      error: "Those opening hours could not be read. Pick a preset or type the hours again."
+      error: hours.error
     };
   }
 
@@ -115,12 +116,27 @@ export function buildClaimPatch(payload: ClaimPayload, current: ClaimablePlace):
     current.price_max ?? null
   );
 
-  // Greater Lusaka only. The pin never moves because of a claim, but the
-  // write still puts the row back inside the box.
-  const pin = clampToBbox({ lat: current.lat, lng: current.lng }, LUSAKA_BBOX);
+  const notices: ClaimNotice[] = [];
+
+  // The pin never moves because of a claim. The owner is not moving it and
+  // the operator is not either, so a listing that sits outside Greater
+  // Lusaka keeps the pin it has. Putting it back on the edge of the box
+  // would move a business to a place nobody chose, and the owner would be
+  // told their listing changed when it did not.
+  if (!isInsideBbox({ lat: current.lat, lng: current.lng }, LUSAKA_BBOX)) {
+    notices.push({ code: "pin_outside_map" });
+  }
+
+  // A day of hours that could not be read is left out of the week. The
+  // other days are kept. The owner is told which day was left out, so a
+  // missing Monday is not a mystery.
+  if (hours.problems.length > 0) {
+    notices.push({ code: "hours_left_out", days: hours.problems.map((problem) => problem.day) });
+  }
 
   return {
     ok: true,
+    notices,
     patch: {
       landmark: typeof payload.landmark === "string" ? payload.landmark : current.landmark,
       description: typeof payload.details === "string" ? payload.details : current.description,
@@ -129,8 +145,6 @@ export function buildClaimPatch(payload: ClaimPayload, current: ClaimablePlace):
       price_band: bandForRange(price.min, price.max),
       price_unit: normalisePriceUnit(payload.priceUnit, current.price_unit ?? null),
       hours: hours.hours,
-      lat: pin.lat,
-      lng: pin.lng,
       owner_claimed: true,
       claimed_at: new Date().toISOString(),
       claim_token_hash: null
@@ -139,22 +153,43 @@ export function buildClaimPatch(payload: ClaimPayload, current: ClaimablePlace):
 }
 
 /**
- * Hours are validated before they are stored. A malformed week is refused,
- * never written, because one broken row would break the open now filter for
- * everybody in that radius.
+ * Hours are read before they are stored.
+ *
+ * An owner is not an operator. They type one time and forget the other, and
+ * one half filled day must not throw away the other six, so a day that
+ * cannot be read is treated as a day that is not set and the days that can
+ * be read are kept. The days that were left out are reported back so the
+ * owner can be told which one it was.
+ *
+ * When nothing usable is left there is nothing to save, and the owner is
+ * told exactly what was wrong.
  */
 function resolveHours(
   value: unknown,
   current: WeekHours
-): { ok: true; hours: WeekHours } | { ok: false } {
-  if (value === undefined || value === null) {
-    const existing = normaliseWeekHours(current);
-    return { ok: true, hours: existing ?? {} };
+): { ok: true; hours: WeekHours; problems: HoursProblem[] } | { ok: false; error: string } {
+  if (value === undefined || value === null || (typeof value === "string" && value.trim() === "")) {
+    const reading = readWeekHours(current);
+    return { ok: true, hours: reading ? reading.hours : {}, problems: [] };
   }
   const candidate = typeof value === "string" ? parseJson(value) : value;
-  const normalised = normaliseWeekHours(candidate);
-  if (!normalised) return { ok: false };
-  return { ok: true, hours: normalised };
+  const reading = readWeekHours(candidate);
+  if (!reading) {
+    return {
+      ok: false,
+      error: "Those opening hours could not be read. Pick a preset or type the hours again."
+    };
+  }
+  if (reading.problems.length > 0 && Object.keys(reading.hours).length === 0) {
+    return {
+      ok: false,
+      error:
+        "We could not read the opening hours: " +
+        reading.problems.map((problem) => problem.reason).join("; ") +
+        ". Pick a preset or type the hours again."
+    };
+  }
+  return { ok: true, hours: reading.hours, problems: reading.problems };
 }
 
 /**
@@ -222,7 +257,7 @@ export async function applyClaim(payload: ClaimPayload): Promise<ClaimResult> {
       console.error("Claim saved but the claims row could not be written: " + auditError.message);
     }
 
-    return { ok: true, slug: current.slug };
+    return { ok: true, slug: current.slug, notices: built.notices };
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
     return { ok: false, code: "server_error", error: message };

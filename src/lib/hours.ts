@@ -10,6 +10,12 @@ const DAY_LABELS: Record<DayKey, string> = {
   fri: "Fri", sat: "Sat", sun: "Sun"
 };
 
+/** The day names in full, for the sentences the owner reads. */
+export const DAY_NAMES: Record<DayKey, string> = {
+  mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday",
+  fri: "Friday", sat: "Saturday", sun: "Sunday"
+};
+
 const WEEKDAY_MAP: Record<string, DayKey> = {
   Mon: "mon", Tue: "tue", Wed: "wed", Thu: "thu",
   Fri: "fri", Sat: "sat", Sun: "sun"
@@ -174,9 +180,91 @@ export function normaliseWeekHours(value: unknown): WeekHours | null {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) return null;
     const { open, close } = entry as { open?: unknown; close?: unknown };
     if (parseTimeToMinutes(open) === null || parseTimeToMinutes(close) === null) return null;
-    out[day as DayKey] = { open: String(open), close: String(close) };
+    out[day as DayKey] = { open: String(open).trim(), close: String(close).trim() };
   }
   return out;
+}
+
+/** A day of hours that could not be read, and why. */
+export interface HoursProblem {
+  day: DayKey;
+  /** What is wrong with that day, in words the owner can read. */
+  reason: string;
+}
+
+/** A week of hours read the way an owner means it. */
+export interface WeekHoursReading {
+  /** The days that could be read. */
+  hours: WeekHours;
+  /** The days that could not be read, and why. */
+  problems: HoursProblem[];
+}
+
+/**
+ * Read a week of hours the way an owner means it.
+ *
+ * normaliseWeekHours is the strict one: it refuses the whole week when any
+ * day is broken, because the admin publish tool has to be told rather than
+ * quietly lose a day. An owner is not an operator. They type one time and
+ * forget the other, and one half filled day must not throw away the other
+ * six.
+ *
+ * So a day that cannot be read is treated as a day that is not set, the
+ * days that can be read are kept, and the days that could not be read are
+ * reported back with the reason. The caller decides what to do with them.
+ *
+ * Returns null when the value is not a week of hours at all: not an object,
+ * an array, or a week with a day key nobody knows.
+ */
+export function readWeekHours(value: unknown): WeekHoursReading | null {
+  const week = asWeek(value);
+  if (!week) return null;
+  const hours: WeekHours = {};
+  const problems: HoursProblem[] = [];
+  for (const [day, raw] of Object.entries(week)) {
+    if (!DAY_KEYS.has(day)) return null;
+    const key = day as DayKey;
+    const entry = asEntry(raw);
+    if (!entry) {
+      problems.push({ day: key, reason: DAY_NAMES[key] + " is not a set of opening hours" });
+      continue;
+    }
+    const { open, close } = entry;
+    // Both boxes empty means the owner closed that day. It is not set, and
+    // there is nothing wrong with it.
+    if (isBlankTime(open) && isBlankTime(close)) continue;
+    const openMinutes = parseTimeToMinutes(open);
+    const closeMinutes = parseTimeToMinutes(close);
+    if (openMinutes !== null && closeMinutes !== null) {
+      hours[key] = { open: String(open).trim(), close: String(close).trim() };
+      continue;
+    }
+    problems.push({ day: key, reason: describeDayProblem(key, open, close) });
+  }
+  return { hours, problems };
+}
+
+/** One day of hours, but only when it is an object. */
+function asEntry(entry: unknown): { open: unknown; close: unknown } | null {
+  if (!entry || typeof entry !== "object" || Array.isArray(entry)) return null;
+  const value = entry as { open?: unknown; close?: unknown };
+  return { open: value.open, close: value.close };
+}
+
+/** A time that is not there at all. */
+function isBlankTime(value: unknown): boolean {
+  if (value === undefined || value === null) return true;
+  if (typeof value !== "string") return false;
+  return value.trim() === "";
+}
+
+/** What is wrong with one day, in words the owner can read. */
+function describeDayProblem(day: DayKey, open: unknown, close: unknown): string {
+  const name = DAY_NAMES[day];
+  if (isBlankTime(open)) return name + " has no opening time";
+  if (isBlankTime(close)) return name + " has no closing time";
+  if (parseTimeToMinutes(open) === null) return name + " has an opening time we could not read";
+  return name + " has a closing time we could not read";
 }
 
 function everyDay(open: string, close: string): WeekHours {

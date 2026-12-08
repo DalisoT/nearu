@@ -11,13 +11,21 @@ import { PriceTag } from "../../../components/listing/PriceTag";
 import { HoursRow } from "../../../components/listing/HoursRow";
 import { ActionBar } from "../../../components/listing/ActionBar";
 import { ClaimPanel } from "../../../components/listing/ClaimPanel";
+import { ClaimNoticePanel } from "../../../components/listing/ClaimNoticePanel";
+import { parseClaimNotices } from "../../../lib/claim-notices";
 
 export const dynamic = "force-dynamic";
 
 const BUCKET = "place-media";
 
-export default async function PlacePage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
+export default async function PlacePage({
+  params,
+  searchParams
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ updated?: string; notices?: string | string[] }>;
+}) {
+  const [{ slug }, search] = await Promise.all([params, searchParams]);
   const client = createPublicClient();
   const place = await getPlaceBySlug(client, slug);
   if (!place || place.status !== "live") notFound();
@@ -27,8 +35,17 @@ export default async function PlacePage({ params }: { params: Promise<{ slug: st
     listEventsForPlace(client, place.id)
   ]);
 
+  // The owner is sent here after a claim, and told what was left out.
+  const notices = parseClaimNotices(search.notices);
+
   return (
     <main className="listing">
+      {search.updated === "1" ? (
+        <div className="claim-saved" role="status">
+          <p>Your changes are saved.</p>
+          <ClaimNoticePanel notices={notices} />
+        </div>
+      ) : null}
       <ListingOpenBeacon placeId={place.id} />
       <PhotoCarousel media={media} bucket={BUCKET} alt={place.name} />
       <ListingVideo media={media} bucket={BUCKET} alt={place.name} />

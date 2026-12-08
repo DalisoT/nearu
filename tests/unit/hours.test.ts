@@ -6,6 +6,7 @@ import {
   nextOpenLabel,
   normaliseWeekHours,
   parseTimeToMinutes,
+  readWeekHours,
   type WeekHours
 } from "../../src/lib/hours";
 
@@ -153,3 +154,55 @@ describe("presets", () => {
     }
   });
 });
+
+describe("readWeekHours", () => {
+  it("reads a real week", () => {
+    const reading = readWeekHours({ mon: { open: "08:00", close: "17:00" } });
+    expect(reading?.hours).toEqual({ mon: { open: "08:00", close: "17:00" } });
+    expect(reading?.problems).toEqual([]);
+  });
+
+  it("keeps the days it can read and leaves out the day it cannot", () => {
+    const reading = readWeekHours({
+      mon: { open: "08:00", close: "17:00" },
+      tue: { open: "eight", close: "five" }
+    });
+    expect(reading?.hours).toEqual({ mon: { open: "08:00", close: "17:00" } });
+    expect(reading?.problems).toHaveLength(1);
+    expect(reading?.problems[0].day).toBe("tue");
+  });
+
+  it("treats a day with only one time as a day that is not set", () => {
+    const reading = readWeekHours({
+      mon: { open: "08:00", close: "" },
+      tue: { open: "08:00", close: "17:00" }
+    });
+    expect(reading?.hours).toEqual({ tue: { open: "08:00", close: "17:00" } });
+    expect(reading?.problems[0].day).toBe("mon");
+  });
+
+  it("treats a day with both times empty as a day that is not set, and says nothing about it", () => {
+    const reading = readWeekHours({ mon: { open: "", close: "" } });
+    expect(reading?.hours).toEqual({});
+    expect(reading?.problems).toEqual([]);
+  });
+
+  it("names the day and what was wrong with it", () => {
+    const reading = readWeekHours({ mon: { open: "08:00", close: "" } });
+    expect(reading?.problems[0].reason).toMatch(/Monday/);
+    expect(reading?.problems[0].reason).toMatch(/closing time/i);
+  });
+
+  it("names a time it could not read", () => {
+    const reading = readWeekHours({ mon: { open: "8am", close: "5pm" } });
+    expect(reading?.problems[0].reason).toMatch(/opening time/i);
+  });
+
+  it("is null for something that is not a week of hours", () => {
+    expect(readWeekHours(null)).toBeNull();
+    expect(readWeekHours("mon")).toBeNull();
+    expect(readWeekHours([{ open: "08:00" }])).toBeNull();
+    expect(readWeekHours({ funday: { open: "08:00", close: "17:00" } })).toBeNull();
+  });
+});
+
