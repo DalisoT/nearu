@@ -5,6 +5,8 @@ import { listEventsForPlace } from "../../../lib/supabase/events";
 import { createPublicClient } from "../../../lib/supabase/public";
 import { categoryLabel } from "../../../lib/catalog";
 import { PhotoCarousel } from "../../../components/listing/PhotoCarousel";
+import { ListingVideo } from "../../../components/listing/ListingVideo";
+import { ListingOpenBeacon } from "../../../components/listing/ListingOpenBeacon";
 import { PriceTag } from "../../../components/listing/PriceTag";
 import { HoursRow } from "../../../components/listing/HoursRow";
 import { ActionBar } from "../../../components/listing/ActionBar";
@@ -27,7 +29,9 @@ export default async function PlacePage({ params }: { params: Promise<{ slug: st
 
   return (
     <main className="listing">
+      <ListingOpenBeacon placeId={place.id} />
       <PhotoCarousel media={media} bucket={BUCKET} alt={place.name} />
+      <ListingVideo media={media} bucket={BUCKET} alt={place.name} />
       <section className="listing-body">
         <h1>{place.name}</h1>
         <p className="listing-category">{categoryLabel(place.category)}</p>
