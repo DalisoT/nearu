@@ -76,11 +76,21 @@ That must also return nothing. A number in local format makes the WhatsApp butto
 
 ## 6. The database does not leak
 
-- [ ] Anonymous read of claims is refused
-- [ ] Anonymous read of reports is refused
-- [ ] Anonymous read of analytics_events is refused
+- [ ] Anonymous read of claims returns no rows
+- [ ] Anonymous read of reports returns no rows
+- [ ] Anonymous read of analytics_events returns no rows
+- [ ] The private tables have no select grant for the anon role either, so a later migration that switched RLS off could not expose them
 - [ ] Anonymous read of places returns live rows only, never drafts
 - [ ] The service role key is not in the client bundle
+
+Run the whole thing with one command:
+
+~~~
+cmd.exe /c "cd /d <repo> && node --env-file=.env.local scripts/db-verify.mjs"
+cmd.exe /c "cd /d <repo> && node --env-file=.env.local scripts/verify-schema.mjs"
+~~~
+
+The second one writes a draft and a live place, checks that the anon role sees only the live one, and removes both again.
 
 Check the refusals with the anon key, one line each:
 
@@ -88,7 +98,7 @@ Check the refusals with the anon key, one line each:
 curl -i "https://<project-ref>.supabase.co/rest/v1/claims?select=*" -H "apikey: <anon-key>" -H "Authorization: Bearer <anon-key>"
 ~~~
 
-Expect a permission error and no rows. Repeat for reports and analytics_events. Then read places the same way and confirm that nothing with a draft or hidden status comes back.
+Expect no rows back. Row level security is a filter rather than a switch, so a table with RLS on and no select policy answers 200 with an empty array, not a 403. Repeat for reports and analytics_events. Then read places the same way and confirm that nothing with a draft or hidden status comes back.
 
 ## 7. The environment is set
 

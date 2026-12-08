@@ -14,7 +14,8 @@ const MIGRATIONS = [
   "supabase/migrations/202612030001_init.sql",
   "supabase/migrations/202612030002_rls.sql",
   "supabase/migrations/202612030003_nearby_radius_clamp.sql",
-  "supabase/migrations/202612030004_kind_reason_checks.sql"
+  "supabase/migrations/202612030004_kind_reason_checks.sql",
+  "supabase/migrations/202612030005_private_table_revoke.sql"
 ];
 
 const HEADER = [
