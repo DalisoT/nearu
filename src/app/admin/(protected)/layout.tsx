@@ -6,6 +6,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     <div className="admin">
       <nav className="admin-bar">
         <a href="/admin">Listings</a>
+        <a href="/admin/reports">Reports</a>
         <a href="/admin/new">New listing</a>
         <form action="/admin/logout" method="post">
           <button type="submit">Sign out</button>

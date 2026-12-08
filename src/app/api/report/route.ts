@@ -2,8 +2,14 @@ import { NextResponse } from "next/server";
 import { createPublicClient } from "../../../lib/supabase/public";
 import { createAdminClient } from "../../../lib/supabase/admin";
 import { isReportReason, isUuid } from "../../../lib/reports";
+import { clientAddressKey } from "../../../lib/client-address";
+import { isReportAllowed, recordReport } from "../../../lib/report-rate-limit";
 
 export async function POST(request: Request) {
+  // One tap on this button takes a business off the map, so the endpoint is
+  // counted per address. The key is built from the address the edge set, so
+  // a caller cannot get a fresh allowance by changing a header.
+  const key = clientAddressKey(request.headers);
   try {
     const body = await request.json();
     const placeId = typeof body?.placeId === "string" ? body.placeId.trim() : "";
@@ -18,6 +24,15 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Tell us what is wrong with the listing" }, { status: 400 });
     }
 
+    if (!isReportAllowed(key)) {
+      console.warn("A report was refused, the address has used up its allowance: " + key);
+      return NextResponse.json(
+        { error: "Too many reports from this connection. Try again later." },
+        { status: 429 }
+      );
+    }
+    recordReport(key);
+
     // The report row goes in through the public client, so the row level
     // security insert policy is what governs it. An anonymous visitor is
     // allowed to add a report and to read nothing back.
@@ -29,9 +44,16 @@ export async function POST(request: Request) {
       reporter_token: reporterToken === "" ? null : reporterToken
     });
     if (reportError) {
+      // The reason is logged here and never sent to the caller. A database
+      // error carries the table name and the constraint name, and none of
+      // that belongs in a reply to an anonymous visitor.
+      console.error("The report could not be written: " + reportError.message);
       // A missing listing is a bad request, not a broken server.
-      const status = reportError.code === "23503" ? 404 : 500;
-      return NextResponse.json({ error: reportError.message }, { status });
+      const missing = reportError.code === "23503";
+      return NextResponse.json(
+        { error: missing ? "That listing could not be found" : "We could not send that report. Try again later." },
+        { status: missing ? 404 : 500 }
+      );
     }
 
     // The listing itself is hidden pending review. That is a write to
@@ -51,6 +73,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("The report endpoint failed: " + message);
+    return NextResponse.json({ error: "We could not send that report. Try again later." }, { status: 500 });
   }
 }
