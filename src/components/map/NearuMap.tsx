@@ -64,9 +64,11 @@ function glyphsBase(host: string): string {
  */
 function nearuStyleFor(host: string): maplibregl.StyleSpecification {
   const basemap = importedStyle.sources.nearu as maplibregl.VectorSourceSpecification;
+  // The glyphs url is optional in the style type, so it is read defensively.
+  const glyphs = typeof importedStyle.glyphs === "string" ? importedStyle.glyphs : "";
   return {
     ...importedStyle,
-    glyphs: importedStyle.glyphs.replace(GLYPHS_TOKEN, glyphsBase(host)),
+    glyphs: glyphs.replace(GLYPHS_TOKEN, glyphsBase(host)),
     sources: {
       ...importedStyle.sources,
       nearu: {
