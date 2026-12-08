@@ -187,7 +187,7 @@ as $fn$
     and st_dwithin(
       (st_setsrid(st_makepoint(p.lng, p.lat), 4326))::geography,
       (st_setsrid(st_makepoint(p_lng, p_lat), 4326))::geography,
-      p_radius_m
+      least(greatest(coalesce(p_radius_m, 5000), 1), 50000)
     )
     and (p_categories is null or p.category = any (p_categories))
     and (p_query is null or p.name ilike '%' || p_query || '%')
