@@ -2,7 +2,7 @@
 
 Seven messages, ready to send. They go out one to one from WhatsApp Business on your phone.
 
-Two rules for all of them. Ask for one word wherever you can, because "reply yes" gets more replies than "please confirm". And never send anything that asks an owner to install an app or fill in a form.
+Three rules for all of them. Ask for one word wherever you can, because "reply yes" gets more replies than "please confirm". And never send anything that asks an owner to install an app or fill in a form. And always ask for the location itself, never for a link: tapping the location button is one move, and copying a link out of Maps is six.
 
 Bracketed parts are placeholders. Take them out before sending.
 
@@ -10,11 +10,22 @@ Bracketed parts are placeholders. Take them out before sending.
 
 Use when you have no contact yet. If you have a warm introduction, that always comes first.
 
-> Hi [Name], this is Richard from Nearu. I'm putting [Venue] on the map for Lusaka with your real photos and your price. Can you send me the Google Maps location for [Venue]? The listing is free.
+> Hi [Name], this is Richard from Nearu. I'm putting [Venue] on the map for Zambia with your real photos and your price. Can you send me the location of [Venue]? Tap the paperclip, choose Location, and send it here. The listing is free.
 
-One question only, and it says free. The question asks for the one thing you cannot get any other way: the pin.
+One question only, and it says free. The question asks for the one thing you cannot get any other way: the pin. Ask for the location, not for a link. Nobody copies a link out of Maps, but everybody already knows where the location button is.
 
 If they send the location but no price, ask once more, short: "What do you charge?" Do not ask for everything at once, that is how you get no reply.
+
+## When they send their location
+
+WhatsApp sends a location as a message of its own, underneath the message you sent. It is a map
+card, not text, so there is nothing to copy out of the chat.
+
+Open it, take the map link from there, and paste that link into the publish tool along with
+their message. The pin comes out the same way as any other link.
+
+The phone number does not need asking for. The number they write from is the number on the
+listing, and asking for it twice is a chance to type it wrong and leave a dead button on the map.
 
 ## 2. "Is this you?" preview
 

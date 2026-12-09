@@ -4,6 +4,7 @@ import {
   extractPhone,
   extractPrice
 } from "./extract";
+import { ZAMBIA_BBOX } from "../geo";
 
 export interface IntakeDraft {
   name?: string;
@@ -16,10 +17,30 @@ export interface IntakeDraft {
   sourceUrl?: string;
 }
 
-export function parseIntakeMessage(message: string): IntakeDraft {
+/**
+ * A place sent as a location rather than as text.
+ *
+ * WhatsApp sends a location as its own message, not as words in the message
+ * beside it, so the two arrive separately and are put back together here.
+ */
+export interface IntakeLocation {
+  lat: number;
+  lng: number;
+  /** The name WhatsApp had for the place, which is often the venue itself. */
+  name?: string | null;
+}
+
+export function parseIntakeMessage(message: string, location?: IntakeLocation | null): IntakeDraft {
   const name = extractName(message);
   const phone = extractPhone(message);
-  const coords = extractCoordinates(message);
+  const sent = location ?? null;
+  const sentIsInZambia =
+    sent !== null &&
+    sent.lat >= ZAMBIA_BBOX.minLat &&
+    sent.lat <= ZAMBIA_BBOX.maxLat &&
+    sent.lng >= ZAMBIA_BBOX.minLng &&
+    sent.lng <= ZAMBIA_BBOX.maxLng;
+  const coords = sentIsInZambia ? { lat: sent.lat, lng: sent.lng } : extractCoordinates(message);
   const price = extractPrice(message);
   const url = /https?:\/\/\S+/.exec(message);
 
@@ -30,6 +51,12 @@ export function parseIntakeMessage(message: string): IntakeDraft {
   // a number, a pin, a price or a link.
   if (name && (phone !== null || coords !== null || price !== null || url !== null)) {
     draft.name = name;
+  }
+
+  // The place on a location message has a name of its own, and it is often
+  // the venue. It is used when the message did not carry one.
+  if (!draft.name && sent && sent.name) {
+    draft.name = sent.name.trim().slice(0, 120);
   }
 
   if (phone) {

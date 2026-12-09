@@ -102,15 +102,41 @@ describe("parseIntakeMessage", () => {
   });
 
   it("reads the message Nearu sends an owner", () => {
+    // The message asks for the name and tells the owner to send their
+    // location, which arrives as a message of its own.
     const message = [
-      "Name of my place: Manda Hills Lodge",
-      "Location (paste a Google Maps pin): https://maps.google.com/?q=place/Manda+Hills/@-15.417200,28.374500,17z",
-      "My WhatsApp number: 0971234567"
+      "Hello Nearu, tap the paperclip, choose Location, and send your place.",
+      "Name of my place: Manda Hills Lodge"
     ].join("\n");
-    const draft = parseIntakeMessage(message);
+    const draft = parseIntakeMessage(message, { lat: -15.4172, lng: 28.3745 });
     expect(draft.name).toBe("Manda Hills Lodge");
     expect(draft.lat).toBeCloseTo(-15.4172, 4);
     expect(draft.lng).toBeCloseTo(28.3745, 4);
+  });
+
+  it("takes the name from a location when the message carries none", () => {
+    // WhatsApp names the place on a location, and it is usually the venue.
+    const draft = parseIntakeMessage("", {
+      lat: -17.8412,
+      lng: 25.8558,
+      name: "Mosi-oa-Tunya Safari Lodge"
+    });
+    expect(draft.name).toBe("Mosi-oa-Tunya Safari Lodge");
+    expect(draft.lat).toBeCloseTo(-17.8412, 4);
+  });
+
+  it("ignores a location outside the country", () => {
+    const draft = parseIntakeMessage("Name of my place: Somewhere", { lat: 40.7, lng: -74 });
+    expect(draft.lat).toBeUndefined();
+    expect(draft.lng).toBeUndefined();
+  });
+
+  it("still reads a phone number from anywhere in the message", () => {
+    const draft = parseIntakeMessage([
+      "Hello Nearu, tap the paperclip, choose Location, and send your place.",
+      "Name of my place: Manda Hills Lodge",
+      "WhatsApp 0971234567"
+    ].join("\n"));
     expect(draft.whatsapp).toBe("+260971234567");
   });
 });

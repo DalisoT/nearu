@@ -9,15 +9,22 @@ import { PROVINCE_KEY } from "../lib/provinces";
 /**
  * The message an owner sends.
  *
- * It asks for the three things the parser needs and nothing else: a name, a
- * pin and a number. The owner fills in three lines and sends it, and the
- * message that arrives is already a listing. The name has to be first,
- * because that is the line the parser reads.
+ * It asks for two things: the name of the place, typed, and the location,
+ * tapped. Asking for a Google Maps link was wrong, because copying one means
+ * leaving the chat, opening Maps, long pressing the pin and pasting it back,
+ * and nobody does that. The location button is one tap and everybody knows
+ * it, so that is what the message asks for.
+ *
+ * The number is not asked for either. The number the owner writes from is
+ * the number on the listing, and asking for it a second time is a chance
+ * to type it wrong and leave a dead button on the map.
+ *
+ * The name is on the second line because the first line is the instruction,
+ * and the parser reads the first line that is not a greeting.
  */
 const OWNER_MESSAGE = [
-  "Name of my place: ",
-  "Location (paste a Google Maps pin): ",
-  "My WhatsApp number: "
+  "Hello Nearu, tap the paperclip, choose Location, and send your place.",
+  "Name of my place: "
 ].join("\n");
 
 /**
