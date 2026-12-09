@@ -30,3 +30,6 @@ scripts/probe-sql.mjs
 
 scripts/read-env-secret.mjs
 scripts/_patch-*.mjs
+scripts/.test-listing.json
+scripts/_make-test-listing.mjs
+scripts/_cleanup-test-listing.mjs
