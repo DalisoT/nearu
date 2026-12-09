@@ -8,8 +8,16 @@
 // The archive is fetched once, whole, and cached. Every later range request is
 // answered from that cached copy by slicing the bytes by hand.
 
-const APP_CACHE = "nearu-app-v1";
-const TILE_CACHE = "nearu-tiles-v1";
+/**
+ * The cache names carry a version.
+ *
+ * The version goes up whenever the copy of an archive changes under the same
+ * name. A browser that kept the old bytes would read the new archive at the
+ * old offsets and show an empty map, which is exactly what happened when
+ * the country was split into one archive per province.
+ */
+const APP_CACHE = "nearu-app-v2";
+const TILE_CACHE = "nearu-tiles-v2";
 
 async function cacheFirst(request, cacheName) {
   const cache = await caches.open(cacheName);
@@ -161,7 +169,18 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key !== APP_CACHE && key !== TILE_CACHE)
+            .map((key) => caches.delete(key))
+        )
+      )
+      .then(() => self.clients.claim())
+  );
 });
 
 self.addEventListener("message", (event) => {

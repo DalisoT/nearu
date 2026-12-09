@@ -30,7 +30,7 @@ describe("pwa", () => {
 
   it("has a service worker that handles tile prefetch", () => {
     expect(worker).toContain("PREFETCH_TILES");
-    expect(worker).toContain("nearu-tiles-v1");
+    expect(worker).toContain("nearu-tiles-v2");
   });
 
   it("caches api responses with a network first strategy", () => {
@@ -55,6 +55,14 @@ describe("pwa", () => {
     // phone, so the offline copy is a different file.
     expect(offlineButton).toContain("NEXT_PUBLIC_OFFLINE_PMTILES_URL");
     expect(offlineButton).not.toContain("NEXT_PUBLIC_PMTILES_URL");
+  });
+
+  it("throws away the caches of an older build", () => {
+    // An archive that changes under the same name leaves a browser holding
+    // the old bytes, and the map then reads the new file at the old
+    // offsets. The old caches are deleted when the new worker takes over.
+    expect(worker).toContain("caches.delete");
+    expect(worker).toContain("activate");
   });
 
   it("links the manifest from the root layout", () => {
