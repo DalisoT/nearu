@@ -139,6 +139,8 @@ change to it means a rebuild.
 - [ ] The ten province archives and the two glyph font ranges are all in the basemap storage bucket
 - [ ] A range request against that URL answers 206 with the right bytes, not a 200 with the whole file
 - [ ] NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY are set
+- [ ] The admin password and the admin session secret are not the placeholders they started as. Both were left as "choose a long passphrase" and "choose a long random string", which is a guessable password on the publish tool and, worse, a guessable session secret that lets anyone forge an admin cookie without the password at all. The session secret is the one that matters.
+- [ ] The admin password and the admin session secret in .env.local are the same two values that are set on the worker, so the local publish tool and the live one agree
 - [ ] The build is deployed, and the deployed site opens on the public URL
 
 The build settings and the two variable lists live in `docs/ops/deploy-to-cloudflare.md`.
