@@ -33,3 +33,6 @@ scripts/_patch-*.mjs
 scripts/.test-listing.json
 scripts/_make-test-listing.mjs
 scripts/_cleanup-test-listing.mjs
+scripts/_*.mjs
+scripts/.new-secrets.json
+scripts/.test-listing.json
