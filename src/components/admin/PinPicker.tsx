@@ -24,9 +24,10 @@ function pmtilesHost(): string {
   try {
     const tiles = readTilesEnv({ NEXT_PUBLIC_PMTILES_URL: process.env.NEXT_PUBLIC_PMTILES_URL });
     if (!tiles.ok) return "";
-    return tiles.env.NEXT_PUBLIC_PMTILES_URL.trim()
-      .replace(/^https?:\/\//i, "")
-      .replace(/\/+$/, "");
+    // The scheme stays. The pmtiles protocol takes the part after
+    // pmtiles:// as the archive url and fetches it directly, so a url with
+    // no scheme is read as relative to the page and the tiles never load.
+    return tiles.env.NEXT_PUBLIC_PMTILES_URL.trim().replace(/\/+$/, "");
   } catch {
     return "";
   }
@@ -39,8 +40,11 @@ function pmtilesHost(): string {
  */
 function nearuStyleFor(host: string): maplibregl.StyleSpecification {
   const basemap = importedStyle.sources.nearu as maplibregl.VectorSourceSpecification;
+  // The fonts sit next to the archive in the same bucket.
+  const glyphs = typeof importedStyle.glyphs === "string" ? importedStyle.glyphs : "";
   return {
     ...importedStyle,
+    glyphs: glyphs.replace("__NEARU_GLYPHS__", host.replace(/[^/]+$/, "fonts")),
     sources: {
       ...importedStyle.sources,
       nearu: {
@@ -56,15 +60,19 @@ interface Props {
   lat: number;
   lng: number;
   onChange: (lat: number, lng: number) => void;
+  /** The archive to draw. A listing outside Lusaka needs its own province. */
+  archiveUrl?: string;
+  /** The heading. The admin calls it a step, the owner does not. */
+  title?: string;
 }
 
-export function PinPicker({ lat, lng, onChange }: Props) {
+export function PinPicker({ lat, lng, onChange, archiveUrl, title }: Props) {
   const container = useRef<HTMLDivElement | null>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const marker = useRef<maplibregl.Marker | null>(null);
   const latest = useRef({ lat, lng, onChange });
   const movedByUser = useRef(false);
-  const host = pmtilesHost();
+  const host = archiveUrl ?? pmtilesHost();
 
   useEffect(() => {
     latest.current = { lat, lng, onChange };
@@ -112,7 +120,7 @@ export function PinPicker({ lat, lng, onChange }: Props) {
 
   return (
     <section className="pin-picker">
-      <h2>2. Check the pin</h2>
+      <h2>{title ?? "2. Check the pin"}</h2>
       <div ref={container} style={{ height: 320, borderRadius: 12 }} />
       {host ? null : (
         <p className="hint">

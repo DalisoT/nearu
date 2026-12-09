@@ -189,6 +189,44 @@ describe("buildClaimPatch", () => {
     expect(built.notices).toEqual([]);
   });
 
+  it("lets the owner move the pin onto their own gate", () => {
+    const built = buildClaimPatch(payload({ lat: -15.4172, lng: 28.3745 }), current);
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(built.patch.lat).toBeCloseTo(-15.4172, 4);
+    expect(built.patch.lng).toBeCloseTo(28.3745, 4);
+  });
+
+  it("refuses a pin outside the country", () => {
+    const built = buildClaimPatch(payload({ lat: 40.7, lng: -74 }), current);
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(built.patch).not.toHaveProperty("lat");
+    expect(built.patch).not.toHaveProperty("lng");
+  });
+
+  it("does not warn about a pin the owner has put where it belongs", () => {
+    const outside: ClaimablePlace = { ...current, lat: -5.2, lng: 28.5 };
+    const built = buildClaimPatch(payload({ lat: -15.4, lng: 28.3 }), outside);
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(built.notices).toEqual([]);
+  });
+
+  it("lets the owner say what kind of place it is", () => {
+    const built = buildClaimPatch(payload({ category: "market" }), current);
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(built.patch.category).toBe("market");
+  });
+
+  it("refuses a category that is not one of ours", () => {
+    const built = buildClaimPatch(payload({ category: "spaceship" }), current);
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(built.patch).not.toHaveProperty("category");
+  });
+
   it("says nothing about the pin when it is inside Greater Lusaka", () => {
     const built = buildClaimPatch(payload(), current);
     expect(built.ok).toBe(true);

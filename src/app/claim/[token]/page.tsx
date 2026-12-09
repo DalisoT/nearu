@@ -1,11 +1,14 @@
 import { notFound, redirect } from "next/navigation";
-import { priceUnitLabel } from "../../../lib/catalog";
+import { CATEGORIES, priceUnitLabel } from "../../../lib/catalog";
+import { nearestProvince, provinceArchiveUrl } from "../../../lib/provinces";
+import { readTilesHost } from "../../../lib/env";
 import { applyClaim, findPlaceByClaimToken } from "../../../lib/claims";
 import { DAY_ORDER, HOUR_PRESETS, formatHours, readWeekHours, type WeekHours } from "../../../lib/hours";
 import { formatPrice } from "../../../lib/price";
 import { formatClaimNotices, parseClaimNotices } from "../../../lib/claim-notices";
 import { ClaimHoursPicker } from "../../../components/listing/ClaimHoursPicker";
 import { ClaimNoticePanel } from "../../../components/listing/ClaimNoticePanel";
+import { ClaimPinField } from "../../../components/listing/ClaimPinField";
 
 export const dynamic = "force-dynamic";
 
@@ -47,11 +50,19 @@ export default async function ClaimPage({
   const hoursSummary = preset ? preset.label : formatHours(hours) || "not listed";
   const status = place.status;
 
+  // The map the owner sees is the map of their own province, not of Lusaka.
+  const province = nearestProvince({ lat: place.lat, lng: place.lng });
+  const tilesHost = readTilesHost({ NEXT_PUBLIC_PMTILES_URL: process.env.NEXT_PUBLIC_PMTILES_URL });
+  const archiveUrl = tilesHost ? provinceArchiveUrl(tilesHost, province.id) : undefined;
+
   async function submit(formData: FormData) {
     "use server";
     const result = await applyClaim({
       token,
       landmark: String(formData.get("landmark") ?? ""),
+      lat: readNumber(formData.get("lat")),
+      lng: readNumber(formData.get("lng")),
+      category: String(formData.get("category") ?? ""),
       details: String(formData.get("details") ?? ""),
       priceMin: readNumber(formData.get("priceMin")),
       priceMax: readNumber(formData.get("priceMax")),
@@ -90,6 +101,17 @@ export default async function ClaimPage({
         </p>
       ) : null}
       <form action={submit}>
+        <ClaimPinField lat={place.lat} lng={place.lng} archiveUrl={archiveUrl} />
+        <label>
+          What kind of place is it
+          <select name="category" defaultValue={place.category}>
+            {CATEGORIES.map((category) => (
+              <option key={category.id} value={category.id}>
+                {category.label}
+              </option>
+            ))}
+          </select>
+        </label>
         <label>
           How to find you
           <input
@@ -129,9 +151,9 @@ export default async function ClaimPage({
           hours: {hoursSummary}.
         </p>
         <p className="hint">
-          You can change your hours, your price, how to find you and your details here. The name and the
-          number we list stay as they are, because this link travels over WhatsApp. Message us on
-          WhatsApp if either of those is wrong.
+          You can change your hours, your price, how to find you, your details, what kind of place it is
+          and where the pin sits here. The name and the number we list stay as they are, because this
+          link travels over WhatsApp. Message us on WhatsApp if either of those is wrong.
         </p>
         <button type="submit">Save my listing</button>
       </form>

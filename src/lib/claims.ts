@@ -16,7 +16,7 @@
  * listing or repoint its WhatsApp button at another number.
  */
 
-import { PRICE_UNITS } from "./catalog";
+import { CATEGORIES, PRICE_UNITS, type CategoryId } from "./catalog";
 import { hashClaimToken, verifyClaimToken } from "./claim-token";
 import { bandForRange } from "./price";
 import { ZAMBIA_BBOX, isInsideBbox } from "./geo";
@@ -46,6 +46,11 @@ export interface ClaimPayload {
   priceMin?: number | null;
   priceMax?: number | null;
   priceUnit?: string | null;
+  /** The pin the owner put on the map themselves. */
+  lat?: number | null;
+  lng?: number | null;
+  /** The category the owner says the place is. */
+  category?: string | null;
   /**
    * The week of hours the owner sent.
    *
@@ -67,6 +72,7 @@ export interface ClaimablePlace {
   name: string;
   slug: string;
   status: string;
+  category: CategoryId;
   landmark: string | null;
   description: string | null;
   lat: number;
@@ -89,7 +95,7 @@ export async function findPlaceByClaimToken(token: string): Promise<ClaimablePla
   const { data, error } = await admin
     .from("places")
     .select(
-      "id, name, slug, status, landmark, description, lat, lng, price_min, price_max, price_unit, hours, claim_token_hash"
+      "id, name, slug, status, category, landmark, description, lat, lng, price_min, price_max, price_unit, hours, claim_token_hash"
     )
     .eq("claim_token_hash", hashClaimToken(token));
   if (error) throw new Error("Claim lookup failed: " + error.message);
@@ -128,6 +134,13 @@ export function buildClaimPatch(payload: ClaimPayload, current: ClaimablePlace):
     current.price_max ?? null
   );
 
+  // The owner may put the pin on their own gate and say what kind of place
+  // it is. A pin outside the country is refused, because a listing that is
+  // not in Zambia cannot be on a map of Zambia, and a category that is not
+  // one of ours is refused, because the filter has to know what to look for.
+  const ownerPin = readOwnerPin(payload);
+  const ownerCategory = readOwnerCategory(payload);
+
   const notices: ClaimNotice[] = [];
 
   // The pin never moves because of a claim. The owner is not moving it and
@@ -135,7 +148,9 @@ export function buildClaimPatch(payload: ClaimPayload, current: ClaimablePlace):
   // Lusaka keeps the pin it has. Putting it back on the edge of the box
   // would move a business to a place nobody chose, and the owner would be
   // told their listing changed when it did not.
-  if (!isInsideBbox({ lat: current.lat, lng: current.lng }, ZAMBIA_BBOX)) {
+  // The pin is only left where it was if the owner did not move it. A pin
+  // they put on the gate themselves is the answer, not a problem.
+  if (!ownerPin && !isInsideBbox({ lat: current.lat, lng: current.lng }, ZAMBIA_BBOX)) {
     notices.push({ code: "pin_outside_map" });
   }
 
@@ -150,6 +165,8 @@ export function buildClaimPatch(payload: ClaimPayload, current: ClaimablePlace):
     ok: true,
     notices,
     patch: {
+      ...(ownerPin ? { lat: ownerPin.lat, lng: ownerPin.lng } : {}),
+      ...(ownerCategory ? { category: ownerCategory } : {}),
       landmark:
         typeof payload.landmark === "string" ? capText(payload.landmark, MAX_LANDMARK_LENGTH) : current.landmark,
       description:
@@ -244,6 +261,7 @@ export async function applyClaim(payload: ClaimPayload): Promise<ClaimResult> {
       name: current.name,
       slug: current.slug,
       status: current.status,
+      category: current.category,
       landmark: current.landmark,
       description: current.description,
       lat: current.lat,
@@ -286,6 +304,31 @@ export async function applyClaim(payload: ClaimPayload): Promise<ClaimResult> {
 function capText(value: string, max: number): string {
   const trimmed = value.trim();
   return trimmed.length > max ? trimmed.slice(0, max) : trimmed;
+}
+
+/**
+ * The pin the owner put on the map, if they put one.
+ *
+ * A pin outside Zambia is refused rather than moved. The owner knows where
+ * their gate is, and the country is the edge of the map.
+ */
+function readOwnerPin(payload: ClaimPayload): { lat: number; lng: number } | null {
+  const lat = typeof payload.lat === "number" ? payload.lat : Number.NaN;
+  const lng = typeof payload.lng === "number" ? payload.lng : Number.NaN;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (lat < ZAMBIA_BBOX.minLat || lat > ZAMBIA_BBOX.maxLat) return null;
+  if (lng < ZAMBIA_BBOX.minLng || lng > ZAMBIA_BBOX.maxLng) return null;
+  return { lat, lng };
+}
+
+/**
+ * The category the owner says the place is, if it is one of ours.
+ */
+function readOwnerCategory(payload: ClaimPayload): CategoryId | null {
+  const value = typeof payload.category === "string" ? payload.category.trim() : "";
+  if (value === "") return null;
+  const found = CATEGORIES.find((category) => category.id === value);
+  return found ? found.id : null;
 }
 
 /**

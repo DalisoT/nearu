@@ -1,4 +1,4 @@
-import type { LatLng } from "./geo";
+import { haversineKm, type LatLng } from "./geo";
 
 export interface Province {
   id: string;
@@ -29,6 +29,25 @@ export const PROVINCES: Province[] = [
   { id: "southern", name: "Southern", capital: "Livingstone", center: { lat: -17.8412, lng: 25.8558 } },
   { id: "western", name: "Western", capital: "Mongu", center: { lat: -15.25, lng: 23.14 } }
 ];
+
+/**
+ * The province a point belongs to, the nearest capital to it.
+ *
+ * The capitals are used because they are where the people are, and a point
+ * in the middle of the Western Province is nearer Mongu than Lusaka.
+ */
+export function nearestProvince(point: LatLng): Province {
+  let best = PROVINCES[0];
+  let bestDistance = Number.POSITIVE_INFINITY;
+  for (const province of PROVINCES) {
+    const distance = haversineKm(point, province.center);
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      best = province;
+    }
+  }
+  return best;
+}
 
 /**
  * The archive for one province.
