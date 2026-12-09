@@ -166,16 +166,27 @@ describe("buildClaimPatch", () => {
     expect(built.error).toMatch(/closing time/i);
   });
 
-  it("does not move a pin that is outside Greater Lusaka", () => {
-    // A legacy row outside the area, say Ndola. Moving it to the edge of
-    // the box would put the business somewhere nobody chose.
-    const outside: ClaimablePlace = { ...current, lat: -12.8, lng: 28.5 };
+  it("does not move a pin that is outside the country", () => {
+    // A row outside Zambia, say a listing that was entered with the wrong
+    // coordinates. Moving it to the edge of the box would put the business
+    // somewhere nobody chose.
+    const outside: ClaimablePlace = { ...current, lat: -5.2, lng: 28.5 };
     const built = buildClaimPatch(payload(), outside);
     expect(built.ok).toBe(true);
     if (!built.ok) return;
     expect(built.patch).not.toHaveProperty("lat");
     expect(built.patch).not.toHaveProperty("lng");
     expect(built.notices).toEqual([{ code: "pin_outside_map" }]);
+  });
+
+  it("says nothing about a pin that is in another province", () => {
+    // Ndola. It is not Lusaka, but it is in the country, so the owner is not
+    // told about a pin that is where it should be.
+    const elsewhere: ClaimablePlace = { ...current, lat: -12.9686, lng: 28.2167 };
+    const built = buildClaimPatch(payload(), elsewhere);
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(built.notices).toEqual([]);
   });
 
   it("says nothing about the pin when it is inside Greater Lusaka", () => {

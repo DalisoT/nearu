@@ -19,7 +19,34 @@ export const LUSAKA_BBOX: BBox = {
   maxLng: 28.8
 };
 
-export const MAX_RADIUS_M = 50000;
+/**
+ * The whole country.
+ *
+ * Lusaka is where the listings are, so the map opens there and the radius
+ * slider starts small. A listing can still sit anywhere in Zambia, so the
+ * box that decides whether a pin belongs on the map is the country and not
+ * the city.
+ */
+export const ZAMBIA_BBOX: BBox = {
+  minLat: -18.6,
+  maxLat: -8,
+  minLng: 21.9,
+  maxLng: 34.1
+};
+
+/**
+ * The middle of the country, used when a place is asked for without a
+ * coordinate of its own.
+ */
+export const ZAMBIA_CENTER: LatLng = { lat: -13.5, lng: 28 };
+
+/**
+ * How far a search may reach.
+ *
+ * Fifty kilometres covered a city. A province needs three hundred, and the
+ * database clamps the same way so the two agree.
+ */
+export const MAX_RADIUS_M = 300000;
 
 const EARTH_RADIUS_KM = 6371;
 

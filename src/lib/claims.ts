@@ -19,7 +19,7 @@
 import { PRICE_UNITS } from "./catalog";
 import { hashClaimToken, verifyClaimToken } from "./claim-token";
 import { bandForRange } from "./price";
-import { LUSAKA_BBOX, isInsideBbox } from "./geo";
+import { ZAMBIA_BBOX, isInsideBbox } from "./geo";
 import { readWeekHours, type HoursProblem, type WeekHours } from "./hours";
 import { createAdminClient } from "./supabase/admin";
 import { getPlaceByIdForAdmin, updatePlace } from "./supabase/places";
@@ -135,7 +135,7 @@ export function buildClaimPatch(payload: ClaimPayload, current: ClaimablePlace):
   // Lusaka keeps the pin it has. Putting it back on the edge of the box
   // would move a business to a place nobody chose, and the owner would be
   // told their listing changed when it did not.
-  if (!isInsideBbox({ lat: current.lat, lng: current.lng }, LUSAKA_BBOX)) {
+  if (!isInsideBbox({ lat: current.lat, lng: current.lng }, ZAMBIA_BBOX)) {
     notices.push({ code: "pin_outside_map" });
   }
 

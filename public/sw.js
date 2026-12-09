@@ -102,12 +102,19 @@ async function fileBuffer(cache, url) {
 async function serveFile(request, cacheName) {
   const cache = await caches.open(cacheName);
 
+  // An archive is only kept whole when somebody asked for it that way, which
+  // is the offline button. A map reading a large archive with range requests
+  // gets those ranges from the origin and the browser keeps what it has
+  // seen. Pulling the whole file down first would put a quarter of a
+  // gigabyte in front of every visitor.
+  const cached = await cache.match(request.url);
+  if (!cached) return fetch(request);
+
   let buffer;
   try {
-    buffer = await fileBuffer(cache, request.url);
+    buffer = await cached.arrayBuffer();
   } catch (error) {
-    // The file is neither cached nor downloadable, so the origin answers the
-    // request itself.
+    // The cached copy cannot be read, so the origin answers the request.
     return fetch(request);
   }
 

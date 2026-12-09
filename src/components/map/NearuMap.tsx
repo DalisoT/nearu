@@ -5,8 +5,9 @@ import { Protocol } from "pmtiles";
 import { useEffect, useRef } from "react";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { NearbyPlace } from "../../lib/supabase/places";
-import { categoryById } from "../../lib/catalog";
-import { readTilesEnv } from "../../lib/env";
+import { CATEGORIES, categoryById } from "../../lib/catalog";
+import { readTilesHost } from "../../lib/env";
+import { provinceArchiveUrl } from "../../lib/provinces";
 import nearuStyle from "../../../public/styles/nearu.json";
 
 const protocol = new Protocol();
@@ -20,28 +21,11 @@ const importedStyle = nearuStyle as unknown as maplibregl.StyleSpecification;
 interface Props {
   places: NearbyPlace[];
   center: { lat: number; lng: number };
+  /** The zoom to move to with the centre. Without one the zoom is left alone. */
+  zoom?: number;
+  /** The province the map is showing. The country is split into one archive per province. */
+  provinceId: string;
   onSelect: (place: NearbyPlace) => void;
-}
-
-/**
- * The PMTiles host is a build time public env var and it is not set in every
- * environment, so the read has to survive an undefined process in the browser.
- *
- * The host is checked here, where the map uses it, and not in the database
- * client. A missing tiles host means no basemap. It must not mean no
- * listings.
- */
-function pmtilesHost(): string {
-  try {
-    const tiles = readTilesEnv({ NEXT_PUBLIC_PMTILES_URL: process.env.NEXT_PUBLIC_PMTILES_URL });
-    if (!tiles.ok) return "";
-    // The scheme stays. The pmtiles protocol takes the part after
-    // pmtiles:// as the archive url and fetches it directly, so a url with
-    // no scheme is read as relative to the page and the tiles never load.
-    return tiles.env.NEXT_PUBLIC_PMTILES_URL.trim().replace(/\/+$/, "");
-  } catch {
-    return "";
-  }
 }
 
 /**
@@ -96,25 +80,32 @@ function placesCollection(places: NearbyPlace[]): GeoJSON.FeatureCollection<GeoJ
   };
 }
 
-export function NearuMap({ places, center, onSelect }: Props) {
+export function NearuMap({ places, center, zoom, provinceId, onSelect }: Props) {
   const container = useRef<HTMLDivElement | null>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const latest = useRef({ places, onSelect });
-  const host = pmtilesHost();
+  const host = readTilesHost({ NEXT_PUBLIC_PMTILES_URL: process.env.NEXT_PUBLIC_PMTILES_URL });
+  const archive = host ? provinceArchiveUrl(host, provinceId) : "";
 
   useEffect(() => {
     latest.current = { places, onSelect };
   }, [places, onSelect]);
 
-  // The map is created once. Filters change the data on the map, never the map itself.
+  // The map is made for one province.
+  //
+  // The country is split into one archive per province, because one archive
+  // for the whole country is larger than the storage host will take. So the
+  // map is built again when the province changes, with that province's
+  // archive behind it. Filters change the data on the map, never the map
+  // itself.
   useEffect(() => {
-    if (!container.current || map.current || !host) return;
+    if (!container.current || !archive) return;
 
     const instance = new maplibregl.Map({
       container: container.current,
-      style: nearuStyleFor(host),
+      style: nearuStyleFor(archive),
       center: [center.lng, center.lat],
-      zoom: 12.5,
+      zoom: zoom ?? 12.5,
       attributionControl: false
     });
     instance.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
@@ -134,13 +125,10 @@ export function NearuMap({ places, center, onSelect }: Props) {
           "circle-color": [
             "match",
             ["get", "category"],
-            "restaurant", "#C2410C",
-            "bar", "#9F1239",
-            "night_club", "#7E22CE",
-            "play_park", "#15803D",
-            "lodge", "#0E7C66",
+            // Every category has its own colour, so a dot says what it is.
+            ...CATEGORIES.flatMap((category) => [category.id, category.color]),
             "#0E7C66"
-          ],
+          ] as unknown as maplibregl.ExpressionSpecification,
           "circle-stroke-width": 1.5,
           "circle-stroke-color": "#FFFFFF"
         }
@@ -159,7 +147,7 @@ export function NearuMap({ places, center, onSelect }: Props) {
       instance.remove();
       map.current = null;
     };
-  }, []);
+  }, [archive]);
 
   useEffect(() => {
     const instance = map.current;
@@ -172,8 +160,14 @@ export function NearuMap({ places, center, onSelect }: Props) {
   useEffect(() => {
     const instance = map.current;
     if (!instance) return;
-    instance.setCenter([center.lng, center.lat]);
-  }, [center.lat, center.lng]);
+    // The map moves to a place, so it flies there rather than jumping. A
+    // province is wide and a city is not, so the zoom travels with it.
+    instance.flyTo({
+      center: [center.lng, center.lat],
+      zoom: zoom ?? instance.getZoom(),
+      duration: 900
+    });
+  }, [center.lat, center.lng, zoom]);
 
   return (
     <div ref={container} style={{ position: "absolute", inset: 0 }}>

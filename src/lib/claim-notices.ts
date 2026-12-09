@@ -56,7 +56,7 @@ export function parseClaimNotices(value: string | string[] | undefined | null): 
 /** The sentence the owner reads. */
 export function claimNoticeText(notice: ClaimNotice): string {
   if (notice.code === "pin_outside_map") {
-    return "The pin on this listing is outside Greater Lusaka, so we left it where it was. Send us a message on WhatsApp and we will move it.";
+    return "The pin on this listing is outside Zambia, so we left it where it was. Send us a message on WhatsApp and we will move it.";
   }
   const names = notice.days.map((day) => DAY_NAMES[day]).join(", ");
   const was = notice.days.length === 1 ? "day was" : "days were";

@@ -13,8 +13,9 @@
  *   node --env-file=.env.local scripts/upload-basemap.mjs nearu-lusaka.pmtiles
  */
 
-import { readFile } from "node:fs/promises";
+import { createReadStream, statSync } from "node:fs";
 import { basename } from "node:path";
+import { request as httpsRequest } from "node:https";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -31,6 +32,34 @@ const serviceHeaders = {
   apikey: serviceKey,
   Authorization: "Bearer " + serviceKey
 };
+
+/**
+ * Send a file to the storage host.
+ *
+ * The upload is streamed from disk with a plain https request. fetch holds
+ * the whole body in memory and gives up waiting for the response headers
+ * after five minutes, which a large archive does not make. A request with
+ * no timeout waits as long as the upload takes.
+ */
+function uploadFile(target, filePath, headers) {
+  return new Promise((resolve, reject) => {
+    const size = statSync(filePath).size;
+    const req = httpsRequest(
+      target,
+      { method: "POST", headers: { ...headers, "content-length": String(size) }, timeout: 0 },
+      (res) => {
+        let body = "";
+        res.setEncoding("utf8");
+        res.on("data", (chunk) => { body += chunk; });
+        res.on("end", () => resolve({ status: res.statusCode, body }));
+      }
+    );
+    req.on("error", reject);
+    const stream = createReadStream(filePath);
+    stream.on("error", reject);
+    stream.pipe(req);
+  });
+}
 
 async function main() {
   const created = await fetch(url + "/storage/v1/bucket", {
@@ -49,16 +78,16 @@ async function main() {
     console.log("The " + BUCKET + " bucket already exists");
   }
 
-  const bytes = await readFile(file);
-  console.log("Uploading " + bytes.length + " bytes as " + BUCKET + "/" + objectName);
+  const size = statSync(file).size;
+  console.log("Uploading " + size + " bytes as " + BUCKET + "/" + objectName);
 
-  const uploaded = await fetch(url + "/storage/v1/object/" + BUCKET + "/" + objectName, {
-    method: "POST",
-    headers: { ...serviceHeaders, "content-type": "application/vnd.pmtiles", "x-upsert": "true" },
-    body: bytes
-  });
-  if (!uploaded.ok) {
-    console.error("Upload failed: HTTP " + uploaded.status + " " + (await uploaded.text()));
+  const uploaded = await uploadFile(
+    url + "/storage/v1/object/" + BUCKET + "/" + objectName,
+    file,
+    { ...serviceHeaders, "content-type": "application/vnd.pmtiles", "x-upsert": "true" }
+  );
+  if (uploaded.status < 200 || uploaded.status >= 300) {
+    console.error("Upload failed: HTTP " + uploaded.status + " " + uploaded.body);
     process.exit(1);
   }
   console.log("Uploaded");

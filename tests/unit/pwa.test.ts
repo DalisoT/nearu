@@ -50,6 +50,13 @@ describe("pwa", () => {
     expect(offlineButton).not.toContain("tileUrlsForBbox");
   });
 
+  it("saves the small city pack and not the country archive", () => {
+    // The map reads the whole country, which is far too big to keep on a
+    // phone, so the offline copy is a different file.
+    expect(offlineButton).toContain("NEXT_PUBLIC_OFFLINE_PMTILES_URL");
+    expect(offlineButton).not.toContain("NEXT_PUBLIC_PMTILES_URL");
+  });
+
   it("links the manifest from the root layout", () => {
     expect(layout).toContain("manifest.webmanifest");
   });

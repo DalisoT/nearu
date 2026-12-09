@@ -9,6 +9,15 @@ export const CATEGORIES = [
   { id: "night_club", label: "Night club", color: "#7E22CE", icon: "music" },
   { id: "play_park", label: "Play park", color: "#15803D", icon: "kite" },
   { id: "event", label: "Event", color: "#B45309", icon: "ticket" },
+  { id: "fuel_station", label: "Fuel station", color: "#92400E", icon: "fuel" },
+  { id: "market", label: "Market", color: "#A16207", icon: "basket" },
+  { id: "bank", label: "Bank", color: "#1E40AF", icon: "bank" },
+  { id: "pharmacy", label: "Pharmacy", color: "#0891B2", icon: "cross" },
+  { id: "clinic", label: "Clinic", color: "#BE123C", icon: "cross" },
+  { id: "school", label: "School", color: "#4338CA", icon: "book" },
+  { id: "church", label: "Church", color: "#5B21B6", icon: "roof" },
+  { id: "car_repair", label: "Car repair", color: "#475569", icon: "wrench" },
+  { id: "campsite", label: "Camp site", color: "#4D7C0F", icon: "tent" },
   { id: "other", label: "Other", color: "#52525B", icon: "pin" }
 ] as const;
 

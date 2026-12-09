@@ -71,7 +71,7 @@ describe("clampToBbox", () => {
 
 describe("constants", () => {
   it("keeps the search radius inside Greater Lusaka", () => {
-    expect(MAX_RADIUS_M).toBeLessThanOrEqual(50000);
+    expect(MAX_RADIUS_M).toBeLessThanOrEqual(300000);
   });
   it("covers the seeded metro area", () => {
     expect(LUSAKA_BBOX.minLat).toBeLessThan(-15.3);

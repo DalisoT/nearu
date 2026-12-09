@@ -6,6 +6,7 @@ import { REPORT_REASONS } from "../../src/lib/reports";
 const init = readFileSync("supabase/migrations/202612030001_init.sql", "utf8");
 const rls = readFileSync("supabase/migrations/202612030002_rls.sql", "utf8");
 const checks = readFileSync("supabase/migrations/202612030004_kind_reason_checks.sql", "utf8");
+const national = readFileSync("supabase/migrations/202612030006_national.sql", "utf8");
 
 /** The values inside a check constraint in a migration. */
 function constraintValues(sql: string, column: string): string[] {
@@ -24,11 +25,20 @@ describe("init migration", () => {
   it("declares the category enum with every catalog id", () => {
     const ids = [
       "lodge", "hotel", "guest_house", "motel", "locale",
-      "restaurant", "bar", "night_club", "play_park", "event", "other"
+      "restaurant", "bar", "night_club", "play_park", "event",
+      "fuel_station", "market", "bank", "pharmacy", "clinic",
+      "school", "church", "car_repair", "campsite", "other"
     ];
+    // The city categories are in the first migration and the ones a town
+    // needs were added later.
     for (const id of ids) {
-      expect(init).toContain("'" + id + "'");
+      expect(init + national).toContain("'" + id + "'");
     }
+  });
+
+  it("lets a search reach a province", () => {
+    // Fifty kilometres covered a city. A province is wider than that.
+    expect(national).toContain("300000");
   });
 
   it("enables postgis and trigram support", () => {

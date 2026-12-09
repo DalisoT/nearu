@@ -9,11 +9,13 @@ import {
 } from "../../src/lib/catalog";
 
 describe("catalog", () => {
-  it("exposes exactly the ten v1 categories plus other", () => {
+  it("exposes the city categories and the ones a town needs", () => {
     const ids = CATEGORIES.map((c) => c.id);
     expect(ids).toEqual([
       "lodge", "hotel", "guest_house", "motel", "locale",
-      "restaurant", "bar", "night_club", "play_park", "event", "other"
+      "restaurant", "bar", "night_club", "play_park", "event",
+      "fuel_station", "market", "bank", "pharmacy", "clinic",
+      "school", "church", "car_repair", "campsite", "other"
     ]);
   });
 

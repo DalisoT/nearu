@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { parseDatabaseEnv, parseServerEnv, readSiteEnv, readTilesEnv } from "../../src/lib/env";
+import {
+  parseDatabaseEnv,
+  parseServerEnv,
+  readOfflineTilesEnv,
+  readSiteEnv,
+  readTilesEnv
+} from "../../src/lib/env";
 
 const validDatabase = {
   NEXT_PUBLIC_SUPABASE_URL: "https://abcdefgh.supabase.co",
@@ -29,6 +35,23 @@ describe("parseDatabaseEnv", () => {
     expect(() =>
       parseDatabaseEnv({ ...validDatabase, NEXT_PUBLIC_SUPABASE_URL: "not-a-url" })
     ).toThrow(/NEXT_PUBLIC_SUPABASE_URL/);
+  });
+});
+
+describe("readOfflineTilesEnv", () => {
+  it("accepts an offline pack host", () => {
+    const result = readOfflineTilesEnv({
+      NEXT_PUBLIC_OFFLINE_PMTILES_URL: "https://tiles.nearu.app/nearu-lusaka.pmtiles"
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.env.NEXT_PUBLIC_OFFLINE_PMTILES_URL).toBe(
+      "https://tiles.nearu.app/nearu-lusaka.pmtiles"
+    );
+  });
+
+  it("reports a missing offline pack instead of throwing", () => {
+    expect(readOfflineTilesEnv({}).ok).toBe(false);
   });
 });
 

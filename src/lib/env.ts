@@ -18,6 +18,17 @@ const tilesSchema = z.object({
   NEXT_PUBLIC_PMTILES_URL: z.string().url()
 });
 
+/**
+ * The offline pack, which is a smaller archive than the one the map reads.
+ *
+ * The country is far too big to keep on a phone, so the copy that is saved
+ * is the city. It is a separate file from the map source, so the map can
+ * show the whole country and the offline copy stays small.
+ */
+const offlineTilesSchema = z.object({
+  NEXT_PUBLIC_OFFLINE_PMTILES_URL: z.string().url()
+});
+
 const siteSchema = z.object({
   NEXT_PUBLIC_SITE_URL: z.string().url()
 });
@@ -29,6 +40,7 @@ const serverSchema = z.object({
 
 export type DatabaseEnv = z.infer<typeof databaseSchema>;
 export type TilesEnv = z.infer<typeof tilesSchema>;
+export type OfflineTilesEnv = z.infer<typeof offlineTilesSchema>;
 export type SiteEnv = z.infer<typeof siteSchema>;
 export type ServerEnv = z.infer<typeof serverSchema>;
 
@@ -72,6 +84,37 @@ export function readTilesEnv(raw: Record<string, string | undefined>): { ok: tru
   const result = tilesSchema.safeParse(raw);
   if (result.success) return { ok: true, env: result.data };
   return { ok: false, error: "The map tiles host is missing or is not a url" };
+}
+
+/**
+ * The map tiles host, as a plain string.
+ *
+ * The host is a build time public env var and it is not set in every
+ * environment, so the read has to survive an undefined process in the
+ * browser. A missing tiles host means no basemap. It must not mean no
+ * listings.
+ *
+ * The scheme stays. The pmtiles protocol takes the part after pmtiles://
+ * as the archive url and fetches it directly, so a url with no scheme is
+ * read as relative to the page and the tiles never load.
+ */
+export function readTilesHost(raw: Record<string, string | undefined>): string {
+  const result = tilesSchema.safeParse(raw);
+  if (!result.success) return "";
+  return result.data.NEXT_PUBLIC_PMTILES_URL.trim().replace(/\/+$/, "");
+}
+
+/**
+ * The offline pack host.
+ *
+ * Read separately from the map host, because they are two different files.
+ */
+export function readOfflineTilesEnv(
+  raw: Record<string, string | undefined>
+): { ok: true; env: OfflineTilesEnv } | { ok: false; error: string } {
+  const result = offlineTilesSchema.safeParse(raw);
+  if (result.success) return { ok: true, env: result.data };
+  return { ok: false, error: "The offline map host is missing or is not a url" };
 }
 
 /**
