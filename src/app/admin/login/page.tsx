@@ -56,6 +56,7 @@ export default async function AdminLoginPage({
 
   return (
     <main className="admin-login">
+      <div className="admin-card">
       <h1>Nearu admin</h1>
       {error === "locked" ? (
         <p role="alert">
@@ -71,6 +72,7 @@ export default async function AdminLoginPage({
         </label>
         <button type="submit">Sign in</button>
       </form>
+      </div>
     </main>
   );
 }

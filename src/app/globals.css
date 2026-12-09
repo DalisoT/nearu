@@ -409,7 +409,7 @@ select { appearance: none; background-image: none; padding-right: 11px; }
   place-items: center;
   padding: 24px;
 }
-.admin-login > * {
+.admin-card {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
