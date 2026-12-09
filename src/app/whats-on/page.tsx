@@ -2,6 +2,7 @@ import { createPublicClient } from "../../lib/supabase/public";
 import { listUpcomingEvents, type EventRow } from "../../lib/supabase/events";
 import { getPlaceById } from "../../lib/supabase/places";
 import { formatPrice } from "../../lib/price";
+import { PROVINCES } from "../../lib/provinces";
 
 export const dynamic = "force-dynamic";
 
@@ -38,12 +39,18 @@ async function loadWhatsOn(): Promise<{ rows: WhatsOnRow[]; error: string }> {
   }
 }
 
-export default async function WhatsOnPage() {
-  const { rows, error } = await loadWhatsOn();
+export default async function WhatsOnPage({
+  searchParams
+}: {
+  searchParams: Promise<{ province?: string }>;
+}) {
+  const [{ rows, error }, search] = await Promise.all([loadWhatsOn(), searchParams]);
+  // The bar carries the province, so the page says which town it is about.
+  const province = PROVINCES.find((entry) => entry.id === search.province);
 
   return (
     <main className="whats-on">
-      <h1>What&apos;s on in Lusaka</h1>
+      <h1>What&apos;s on{province ? " in " + province.capital : ""}</h1>
       {error ? <p role="alert">{error}</p> : null}
       {rows.length === 0 ? (
         <p>Nothing listed in the next two weeks yet.</p>

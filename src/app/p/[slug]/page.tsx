@@ -23,7 +23,7 @@ export default async function PlacePage({
   searchParams
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ updated?: string; notices?: string | string[] }>;
+  searchParams: Promise<{ updated?: string; notices?: string | string[]; lat?: string; lng?: string; zoom?: string }>;
 }) {
   const [{ slug }, search] = await Promise.all([params, searchParams]);
   const client = createPublicClient();
@@ -38,8 +38,16 @@ export default async function PlacePage({
   // The owner is sent here after a claim, and told what was left out.
   const notices = parseClaimNotices(search.notices);
 
+  // The map travels with the link, so the way back lands where the reader
+  // left the map.
+  const back =
+    search.lat && search.lng
+      ? "/?lat=" + search.lat + "&lng=" + search.lng + (search.zoom ? "&zoom=" + search.zoom : "")
+      : "";
+
   return (
     <main className="listing">
+      {back ? <a className="back-link" href={back}>← Back to the map</a> : null}
       {search.updated === "1" ? (
         <div className="claim-saved" role="status">
           <p>Your changes are saved.</p>

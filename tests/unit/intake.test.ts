@@ -58,6 +58,24 @@ describe("extractName", () => {
   it("takes the first line that is not a url or a phone number", () => {
     expect(extractName("Manda Hills Lodge\nCall 0971234567")).toBe("Manda Hills Lodge");
   });
+
+  it("passes over a greeting", () => {
+    expect(extractName("Hello Nearu, I would like to add my place\nManda Hills Lodge")).toBe(
+      "Manda Hills Lodge"
+    );
+  });
+
+  it("keeps a name that starts like a greeting", () => {
+    expect(extractName("Hi-Z Pub\nCall 0971234567")).toBe("Hi-Z Pub");
+  });
+
+  it("takes the label off the front of a name", () => {
+    expect(extractName("Name of my place: Manda Hills Lodge")).toBe("Manda Hills Lodge");
+  });
+
+  it("passes over a line with a link in it", () => {
+    expect(extractName("Location: https://maps.google.com/?q=place/X/@-15.4,28.3,17z")).toBeNull();
+  });
 });
 
 describe("parseIntakeMessage", () => {
@@ -81,5 +99,18 @@ describe("parseIntakeMessage", () => {
     const draft = parseIntakeMessage("hello");
     expect(draft.name).toBeUndefined();
     expect(draft.lat).toBeUndefined();
+  });
+
+  it("reads the message Nearu sends an owner", () => {
+    const message = [
+      "Name of my place: Manda Hills Lodge",
+      "Location (paste a Google Maps pin): https://maps.google.com/?q=place/Manda+Hills/@-15.417200,28.374500,17z",
+      "My WhatsApp number: 0971234567"
+    ].join("\n");
+    const draft = parseIntakeMessage(message);
+    expect(draft.name).toBe("Manda Hills Lodge");
+    expect(draft.lat).toBeCloseTo(-15.4172, 4);
+    expect(draft.lng).toBeCloseTo(28.3745, 4);
+    expect(draft.whatsapp).toBe("+260971234567");
   });
 });

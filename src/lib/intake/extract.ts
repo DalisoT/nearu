@@ -64,6 +64,25 @@ export function extractPrice(text: string): { min: number; max: number | null } 
   return null;
 }
 
+/**
+ * A line that is a greeting, not the name of a place.
+ *
+ * An owner writes "Hello Nearu, I would like to add my place", and that
+ * line has to be passed over, or the greeting ends up as the name of the
+ * venue. A name that starts with the same letters, like "Hi-Z Pub", is not
+ * a greeting and is kept.
+ */
+const GREETING = /^(?:hello|hi|hey|good\s+(?:morning|afternoon|evening|day))(?:\b\s|,|\s*$)/i;
+
+/**
+ * A label the owner typed in front of the name.
+ *
+ * The message Nearu sends asks for "Name of my place:", so the label comes
+ * off before the name is used.
+ */
+const NAME_LABEL =
+  /^(?:name|name of my place|place|business|business name|venue|shop|restaurant|bar|lodge|hotel|motel)\s*[:\-\u2013\u2014]\s*/i;
+
 export function extractName(text: string): string | null {
   const lines = text
     .split(/\r?\n/)
@@ -71,11 +90,13 @@ export function extractName(text: string): string | null {
     .filter((line) => line.length > 0);
 
   for (const line of lines) {
-    if (/^https?:\/\//i.test(line)) continue;
+    // A line with a link in it is not a name, wherever the link sits.
+    if (/https?:\/\//i.test(line)) continue;
     if (/^(?:\+?263|0)\s?[0-9]/.test(line)) continue;
     if (/^\W+$/.test(line)) continue;
     if (/^-?\d{1,2}\.\d{3,}\s*,\s*-?\d{1,3}\.\d{3,}$/.test(line)) continue;
-    const cleaned = line.replace(/^\s+/, "").trim();
+    if (GREETING.test(line)) continue;
+    const cleaned = line.replace(NAME_LABEL, "").replace(/^\s+/, "").trim();
     if (cleaned.length >= 3) return cleaned.slice(0, 120);
   }
   return null;

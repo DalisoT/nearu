@@ -3,6 +3,8 @@ import type { LatLng } from "./geo";
 export interface Province {
   id: string;
   name: string;
+  /** The capital, because that is the town people know the province by. */
+  capital: string;
   /** The provincial capital. It is where the listings will be. */
   center: LatLng;
 }
@@ -16,16 +18,16 @@ export interface Province {
  * the bush.
  */
 export const PROVINCES: Province[] = [
-  { id: "central", name: "Central", center: { lat: -15.2057, lng: 28.2072 } },
-  { id: "copperbelt", name: "Copperbelt", center: { lat: -12.9686, lng: 28.2167 } },
-  { id: "eastern", name: "Eastern", center: { lat: -13.55, lng: 32.65 } },
-  { id: "luapula", name: "Luapula", center: { lat: -11.19, lng: 29.42 } },
-  { id: "lusaka", name: "Lusaka", center: { lat: -15.3875, lng: 28.3228 } },
-  { id: "muchinga", name: "Muchinga", center: { lat: -13.13, lng: 31.68 } },
-  { id: "northern", name: "Northern", center: { lat: -14.1, lng: 29.16 } },
-  { id: "north-western", name: "North-Western", center: { lat: -12.17, lng: 26.11 } },
-  { id: "southern", name: "Southern", center: { lat: -17.8412, lng: 25.8558 } },
-  { id: "western", name: "Western", center: { lat: -15.25, lng: 23.14 } }
+  { id: "central", name: "Central", capital: "Kabwe", center: { lat: -15.2057, lng: 28.2072 } },
+  { id: "copperbelt", name: "Copperbelt", capital: "Ndola", center: { lat: -12.9686, lng: 28.2167 } },
+  { id: "eastern", name: "Eastern", capital: "Chipata", center: { lat: -13.55, lng: 32.65 } },
+  { id: "luapula", name: "Luapula", capital: "Mansa", center: { lat: -11.19, lng: 29.42 } },
+  { id: "lusaka", name: "Lusaka", capital: "Lusaka", center: { lat: -15.3875, lng: 28.3228 } },
+  { id: "muchinga", name: "Muchinga", capital: "Mpika", center: { lat: -13.13, lng: 31.68 } },
+  { id: "northern", name: "Northern", capital: "Manda", center: { lat: -14.1, lng: 29.16 } },
+  { id: "north-western", name: "North-Western", capital: "Solwezi", center: { lat: -12.17, lng: 26.11 } },
+  { id: "southern", name: "Southern", capital: "Livingstone", center: { lat: -17.8412, lng: 25.8558 } },
+  { id: "western", name: "Western", capital: "Mongu", center: { lat: -15.25, lng: 23.14 } }
 ];
 
 /**
@@ -38,6 +40,14 @@ export const PROVINCES: Province[] = [
 export function provinceArchiveUrl(host: string, id: string): string {
   return host.replace(/[^/]+$/, "nearu-" + id + ".pmtiles");
 }
+
+/**
+ * Where the chosen province is kept between screens.
+ *
+ * It is a preference, not a secret, so it lives in the browser rather than
+ * in a cookie that has to be sent with every request.
+ */
+export const PROVINCE_KEY = "nearu_province";
 
 /**
  * The radius a search uses when a whole province is chosen.

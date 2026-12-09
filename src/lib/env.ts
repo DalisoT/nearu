@@ -87,6 +87,26 @@ export function readTilesEnv(raw: Record<string, string | undefined>): { ok: tru
 }
 
 /**
+ * The WhatsApp number the owner messages.
+ *
+ * It is the number without the plus and without the country code in front,
+ * because that is the form a WhatsApp link takes.
+ */
+const whatsappSchema = z.object({
+  NEXT_PUBLIC_NEARU_WHATSAPP: z.string().regex(/^\d{9,15}$/)
+});
+
+export type WhatsAppEnv = z.infer<typeof whatsappSchema>;
+
+export function readWhatsAppEnv(
+  raw: Record<string, string | undefined>
+): { ok: true; env: WhatsAppEnv } | { ok: false; error: string } {
+  const result = whatsappSchema.safeParse(raw);
+  if (result.success) return { ok: true, env: result.data };
+  return { ok: false, error: "The WhatsApp number is missing or is not a number" };
+}
+
+/**
  * The map tiles host, as a plain string.
  *
  * The host is a build time public env var and it is not set in every

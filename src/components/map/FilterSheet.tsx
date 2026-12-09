@@ -39,6 +39,7 @@ export function FilterSheet({ filters, onChange }: Props) {
 
   return (
     <div className="filters">
+      <p className="filter-label">Type</p>
       <div className="filters-row" role="group" aria-label="Category">
         {CATEGORIES.map((category) => (
           <button
@@ -59,6 +60,7 @@ export function FilterSheet({ filters, onChange }: Props) {
         ))}
       </div>
 
+      <p className="filter-label">Price</p>
       <div className="filters-row" role="group" aria-label="Price">
         {PRICE_BANDS.filter((band) => band.id !== "unknown").map((band) => (
           <button
@@ -72,6 +74,7 @@ export function FilterSheet({ filters, onChange }: Props) {
         ))}
       </div>
 
+      <p className="filter-label">Features</p>
       <div className="filters-row" role="group" aria-label="Facilities">
         {ATTRIBUTES.map((attribute) => (
           <button
@@ -100,7 +103,7 @@ export function FilterSheet({ filters, onChange }: Props) {
           <input
             type="range"
             min={1}
-            max={25}
+            max={150}
             step={1}
             value={filters.radiusKm}
             onChange={(event) => onChange({ ...filters, radiusKm: Number(event.target.value) })}

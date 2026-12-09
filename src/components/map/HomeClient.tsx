@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { LUSAKA_CENTER } from "../../lib/geo";
-import { PROVINCE_RADIUS_KM, provinceArchiveUrl, type Province } from "../../lib/provinces";
+import { PROVINCE_KEY, PROVINCE_RADIUS_KM, provinceArchiveUrl, type Province } from "../../lib/provinces";
 import { readTilesHost } from "../../lib/env";
 import type { NearbyPlace } from "../../lib/supabase/places";
 import { NearuMap } from "./NearuMap";
@@ -30,6 +30,17 @@ export function HomeClient() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    // A link back from a listing carries the place on the map, and that
+    // beats the device's location.
+    const params = new URLSearchParams(window.location.search);
+    const lat = Number(params.get("lat"));
+    const lng = Number(params.get("lng"));
+    if (Number.isFinite(lat) && Number.isFinite(lng)) {
+      setPosition({ lat, lng });
+      const zoom = Number(params.get("zoom"));
+      if (Number.isFinite(zoom) && zoom > 0) setZoom(zoom);
+      return;
+    }
     if (!navigator.geolocation) return;
     navigator.geolocation.getCurrentPosition(
       (result) => setPosition({ lat: result.coords.latitude, lng: result.coords.longitude }),
@@ -70,9 +81,21 @@ export function HomeClient() {
   const host = readTilesHost({ NEXT_PUBLIC_PMTILES_URL: process.env.NEXT_PUBLIC_PMTILES_URL });
   const archive = host ? provinceArchiveUrl(host, provinceId) : "";
 
-  const handleSelect = useCallback((place: NearbyPlace) => {
-    window.location.href = "/p/" + place.slug;
-  }, []);
+  const handleSelect = useCallback(
+    (place: NearbyPlace) => {
+      // The map travels with the link, so the way back lands where the
+      // reader left the map.
+      const back =
+        "?lat=" +
+        position.lat.toFixed(5) +
+        "&lng=" +
+        position.lng.toFixed(5) +
+        "&zoom=" +
+        zoom;
+      window.location.href = "/p/" + place.slug + back;
+    },
+    [position, zoom]
+  );
 
   // A province is chosen instead of a point, so the map flies to the capital
   // and the search opens up far enough to reach most of the province.
@@ -81,6 +104,11 @@ export function HomeClient() {
     setZoom(10);
     setProvince(picked.name);
     setProvinceId(picked.id);
+    try {
+      window.localStorage.setItem(PROVINCE_KEY, picked.id);
+    } catch {
+      // A browser that will not keep it is still a browser that works.
+    }
     setFilters((current) => ({ ...current, radiusKm: PROVINCE_RADIUS_KM }));
   }, []);
 

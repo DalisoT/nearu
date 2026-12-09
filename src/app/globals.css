@@ -70,4 +70,30 @@ a { color: inherit; }
 .admin-reports td { padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; font-size: 14px; }
 .report-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .report-actions button { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font: inherit; background: var(--surface); cursor: pointer; }
+/* The bar that takes a visitor from one screen to the next. */
+.nav-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; gap: 4px; background: var(--surface); border-top: 1px solid var(--line); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
+.nav-bar .nav-item { flex: 1; text-align: center; text-decoration: none; color: var(--ink); font-size: 14px; padding: 11px 6px; border-radius: 10px; }
+.nav-bar .nav-item.is-current { color: var(--brand); font-weight: 600; }
+.nav-bar .nav-cta { background: var(--brand); color: #FFFFFF; }
+.nav-bar .nav-cta.is-current { color: #FFFFFF; }
 
+/* On a phone the bar sits over the bottom of the page, so the page keeps room. */
+@media (max-width: 720px) {
+  .panel { padding-bottom: 84px; }
+  main:not(.home) { padding-bottom: 84px; }
+}
+
+/* On a desktop it sits at the top, where a mouse reaches. */
+@media (min-width: 721px) {
+  .nav-bar { position: static; border-top: 0; border-bottom: 1px solid var(--line); padding: 8px 16px; }
+  .nav-bar .nav-item { flex: 0 0 auto; padding: 8px 16px; }
+  .nav-bar .nav-cta { margin-left: auto; }
+}
+
+/* The three rows of pills say what they are. */
+.filter-label { font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
+
+/* A listing row carries the colour of its category. */
+.place-dot { width: 10px; height: 10px; border-radius: 999px; display: inline-block; margin-right: 7px; vertical-align: middle; }
+
+.back-link { display: inline-block; margin: 0 0 12px; color: var(--brand); text-decoration: none; font-size: 14px; }

@@ -1,7 +1,7 @@
 "use client";
 
 import type { NearbyPlace } from "../../lib/supabase/places";
-import { categoryLabel } from "../../lib/catalog";
+import { categoryById, categoryLabel } from "../../lib/catalog";
 import { formatPrice } from "../../lib/price";
 import { isOpenAt, nextOpenLabel } from "../../lib/hours";
 
@@ -29,6 +29,11 @@ export function PlaceList({ places, onSelect }: Props) {
           <li key={place.id}>
             <button type="button" onClick={() => onSelect(place)}>
               <span className="place-name">
+                <span
+                  className="place-dot"
+                  style={{ background: categoryById(place.category).color }}
+                  aria-hidden="true"
+                />
                 {place.name}
                 {place.owner_claimed ? <span title="Listed by owner">✓</span> : null}
               </span>
