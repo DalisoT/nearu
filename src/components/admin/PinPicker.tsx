@@ -64,9 +64,11 @@ interface Props {
   archiveUrl?: string;
   /** The heading. The admin calls it a step, the owner does not. */
   title?: string;
+  /** Whether a tap on the map moves the pin. Handy for an owner on a phone. */
+  clickToMove?: boolean;
 }
 
-export function PinPicker({ lat, lng, onChange, archiveUrl, title }: Props) {
+export function PinPicker({ lat, lng, onChange, archiveUrl, title, clickToMove }: Props) {
   const container = useRef<HTMLDivElement | null>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const marker = useRef<maplibregl.Marker | null>(null);
@@ -97,6 +99,21 @@ export function PinPicker({ lat, lng, onChange, archiveUrl, title }: Props) {
       map.current = null;
     };
   }, []);
+
+  // A tap on the map moves the pin, when the caller asks for it.
+  //
+  // Dragging a small pin is fiddly on a phone, and an owner tapping near
+  // their gate should land the pin near their gate. The admin drags, because
+  // the admin moves the pin once and means it.
+  useEffect(() => {
+    const instance = map.current;
+    if (!instance || !clickToMove) return;
+    const onClick = (event: maplibregl.MapMouseEvent) => {
+      movedByUser.current = true;
+      latest.current.onChange(event.lngLat.lat, event.lngLat.lng);
+    };
+    instance.on("click", onClick);
+  }, [clickToMove]);
 
   // The marker follows the pin. When the pin moves from outside, for example
   // from the pasted message, the map moves with it.

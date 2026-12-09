@@ -31,6 +31,7 @@ export function ClaimPinField({ lat, lng, archiveUrl }: Props) {
         lng={position.lng}
         archiveUrl={archiveUrl}
         title="Move the pin to your gate"
+        clickToMove
         onChange={(nextLat, nextLng) => {
           setPosition({ lat: nextLat, lng: nextLng });
           setMoved(true);
