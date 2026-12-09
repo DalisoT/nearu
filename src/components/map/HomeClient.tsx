@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { LUSAKA_CENTER } from "../../lib/geo";
 import { PROVINCE_KEY, PROVINCE_RADIUS_KM, provinceArchiveUrl, type Province } from "../../lib/provinces";
 import { readTilesHost } from "../../lib/env";
+import { parseMapView } from "../../lib/place-params";
 import type { NearbyPlace } from "../../lib/supabase/places";
 import { NearuMap } from "./NearuMap";
 import { FilterSheet, type FilterState } from "./FilterSheet";
@@ -32,13 +33,10 @@ export function HomeClient() {
   useEffect(() => {
     // A link back from a listing carries the place on the map, and that
     // beats the device's location.
-    const params = new URLSearchParams(window.location.search);
-    const lat = Number(params.get("lat"));
-    const lng = Number(params.get("lng"));
-    if (Number.isFinite(lat) && Number.isFinite(lng)) {
-      setPosition({ lat, lng });
-      const zoom = Number(params.get("zoom"));
-      if (Number.isFinite(zoom) && zoom > 0) setZoom(zoom);
+    const view = parseMapView(new URLSearchParams(window.location.search));
+    if (view) {
+      setPosition({ lat: view.lat, lng: view.lng });
+      if (view.zoom !== null) setZoom(view.zoom);
       return;
     }
     if (!navigator.geolocation) return;

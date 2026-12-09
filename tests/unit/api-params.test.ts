@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parsePlaceParams } from "../../src/lib/place-params";
+import { parseMapView, parsePlaceParams } from "../../src/lib/place-params";
 
 describe("parsePlaceParams", () => {
   it("falls back to Lusaka centre when coordinates are missing", () => {
@@ -31,6 +31,26 @@ describe("parsePlaceParams", () => {
     const params = parsePlaceParams(new URLSearchParams("lat=-17.8412&lng=25.8558"));
     expect(params.lat).toBeCloseTo(-17.8412, 4);
     expect(params.lng).toBeCloseTo(25.8558, 4);
+  });
+
+  it("has no map view when the link carries no coordinates", () => {
+    // An absent value reads as zero when it is asked to be a number, and the
+    // map would sit in the Atlantic instead of on the listing.
+    expect(parseMapView(new URLSearchParams(""))).toBeNull();
+    expect(parseMapView(new URLSearchParams("lat=&lng="))).toBeNull();
+  });
+
+  it("reads the map view a link came back to", () => {
+    const view = parseMapView(new URLSearchParams("lat=-17.8412&lng=25.8558&zoom=11"));
+    expect(view).not.toBeNull();
+    if (!view) return;
+    expect(view.lat).toBeCloseTo(-17.8412, 4);
+    expect(view.lng).toBeCloseTo(25.8558, 4);
+    expect(view.zoom).toBe(11);
+  });
+
+  it("refuses a map view outside the country", () => {
+    expect(parseMapView(new URLSearchParams("lat=0&lng=0"))).toBeNull();
   });
 
   it("ignores unknown categories and price bands", () => {
