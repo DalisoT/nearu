@@ -136,7 +136,7 @@ change to it means a rebuild.
 - [ ] NEXT_PUBLIC_SITE_URL is set, and it was set before the build, because it is baked in at build time
 - [ ] NEXT_PUBLIC_NEARU_WHATSAPP is set to the WhatsApp Business number
 - [ ] NEXT_PUBLIC_PMTILES_URL points at the hosted PMTiles file, which is the public URL of the basemap bucket
-- [ ] The basemap file and the two glyph font ranges are both in the basemap storage bucket
+- [ ] The ten province archives and the two glyph font ranges are all in the basemap storage bucket
 - [ ] A range request against that URL answers 206 with the right bytes, not a 200 with the whole file
 - [ ] NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY are set
 - [ ] The build is deployed, and the deployed site opens on the public URL

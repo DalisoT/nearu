@@ -61,6 +61,33 @@ gets used. The site works with no runtime copy of them.
 Mark the two admin secrets as Secret, not Variable. A Variable shows its value in the dashboard
 in clear text.
 
+## The country is split into one archive per province
+
+One archive for the whole of Zambia is 264 MB and the storage host will not
+take it: the request comes back with `"Payload too large"`, because the plan
+caps a file at 50 MB. So the country is cut into the ten provinces, one
+archive each, and the map loads the province it is showing.
+
+The archives are named after the province, `nearu-lusaka.pmtiles` through
+`nearu-western.pmtiles`, and they sit next to each other in the basemap
+bucket with the fonts. The map takes the host from `NEXT_PUBLIC_PMTILES_URL`
+and swaps the file name for the province, so one setting covers the country.
+
+Build them with the extract tool, one province at a time:
+
+~~~
+tools/pmtiles.exe extract https://build.protomaps.com/20261208.pmtiles tools/nearu-southern.pmtiles --bbox=23.8,-18.6,28.6,-16.0 --minzoom=6 --maxzoom=14
+~~~
+
+Then upload them. `scripts/upload-missing-archives.mjs` skips the ones that
+are already there and retries the ones that are not, because a long upload
+on a home connection gets dropped now and then. `scripts/check-archives.mjs`
+reports what the bucket actually holds.
+
+The service worker must not fetch a whole archive before it can answer a
+range request. It used to, which meant every visitor downloaded the whole
+basemap before they saw a tile. It now passes the range to the origin and
+only keeps a file whole when the reader asks for it with the offline button.
 ## The service role key cannot be added from the dashboard
 
 The dashboard refuses to add a runtime variable to a worker that Workers Builds owns. The dialog
