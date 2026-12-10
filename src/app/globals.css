@@ -402,6 +402,57 @@ select { appearance: none; background-image: none; padding-right: 11px; }
 .admin-home td:first-child, .admin-reports td:first-child { font-weight: 600; }
 .admin-home td:nth-child(4), .admin-reports td:nth-child(4) { color: var(--muted); }
 
+/* The three numbers the operator looks at before anything else. */
+.stat-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin: 18px 0 20px;
+}
+.stat {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  box-shadow: var(--shadow-sm);
+}
+.stat-value {
+  display: block;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.stat-label {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* The two things the operator can do from here. */
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+.admin-actions .action { flex: 0 0 auto; }
+
+/* A table with a heading row reads as a table even before the first row. */
+.admin-home th, .admin-reports th {
+  padding: 10px 14px;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+  background: var(--sunk);
+  border-bottom: 1px solid var(--line);
+}
+
+
 /* The sign in card. */
 .admin-login {
   min-height: 100dvh;

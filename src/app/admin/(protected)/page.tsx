@@ -24,28 +24,67 @@ export default async function AdminHomePage() {
     .select("id", { count: "exact", head: true })
     .is("resolved_at", null);
 
+  const reports = waiting ?? 0;
+
   return (
     <main className="admin-home">
       <h1>Nearu admin</h1>
-      <p>{live} live of {rows.length} recent listings, {claimed} claimed by owners.</p>
-      <p>
-        {waiting ?? 0} reported listing{(waiting ?? 0) === 1 ? "" : "s"} waiting for a decision.{" "}
-        <a href="/admin/reports">Open the moderation queue</a>
-      </p>
-      <p><a href="/admin/new">Add a listing</a></p>
-      <table>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.id}>
-              <td>{row.name}</td>
-              <td>{categoryLabel(row.category)}</td>
-              <td>{formatPrice(row.price_min, row.price_max, row.price_unit)}</td>
-              <td>{row.status}</td>
-              <td>{row.owner_claimed ? "claimed" : ""}</td>
+      <p>The whole job is in here: take an owner’s message, make a listing, put it on the map.</p>
+
+      <section className="stat-strip">
+        <div className="stat">
+          <span className="stat-value">{live}</span>
+          <span className="stat-label">live listings</span>
+        </div>
+        <div className="stat">
+          <span className="stat-value">{claimed}</span>
+          <span className="stat-label">claimed by owners</span>
+        </div>
+        <div className="stat">
+          <span className="stat-value">{reports}</span>
+          <span className="stat-label">waiting for a decision</span>
+        </div>
+      </section>
+
+      <div className="admin-actions">
+        <a className="action primary" href="/admin/new">Add a listing</a>
+        <a className={"action" + (reports ? "" : " subtle")} href="/admin/reports">
+          Open the moderation queue
+        </a>
+      </div>
+
+      {rows.length === 0 ? (
+        <div className="empty">
+          <p>No listings yet.</p>
+          <p>
+            The first one comes from a WhatsApp message. Paste it into New listing and the name,
+            the phone, the pin and the price fill themselves in.
+          </p>
+        </div>
+      ) : (
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Category</th>
+              <th>Price</th>
+              <th>Status</th>
+              <th>Owner</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.id}>
+                <td>{row.name}</td>
+                <td>{categoryLabel(row.category)}</td>
+                <td>{formatPrice(row.price_min, row.price_max, row.price_unit)}</td>
+                <td>{row.status}</td>
+                <td>{row.owner_claimed ? "claimed" : ""}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </main>
   );
 }
