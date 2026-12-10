@@ -42,13 +42,23 @@ export default async function AdminQueuePage({
     .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
 
   // The areas in the filter come from the drafts themselves, so the list is
-  // never out of date with what is waiting.
-  const { data: areaRows } = await admin
-    .from("places")
-    .select("area")
-    .eq("status", "draft")
-    .limit(5000);
-  const areas = [...new Set((areaRows ?? []).map((row) => row.area).filter((value): value is string => Boolean(value)))].sort();
+  // never out of date with what is waiting. The read is paged, because the
+  // server hands back a thousand rows at a time and there are thousands of
+  // drafts now.
+  const areaNames = new Set<string>();
+  for (let from = 0; ; from += 1000) {
+    const page = await admin
+      .from("places")
+      .select("area")
+      .eq("status", "draft")
+      .range(from, from + 999);
+    if (page.error || !page.data || !page.data.length) break;
+    for (const row of page.data) {
+      if (row.area) areaNames.add(row.area);
+    }
+    if (page.data.length < 1000) break;
+  }
+  const areas = [...areaNames].sort();
 
   const rows: QueueRow[] = (data ?? []).map((row) => ({
     id: row.id,
