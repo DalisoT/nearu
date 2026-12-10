@@ -17,24 +17,31 @@ import { randomUUID } from "node:crypto";
 import { osmPlaceFromElement, placeKey } from "./lib/osm-import.mjs";
 
 const ENDPOINTS = [
-  "https://overpass.kumi.systems/api/interpreter",
+  "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
   "https://overpass-api.de/api/interpreter",
-  "https://overpass.osm.ch/api/interpreter",
+  "https://overpass.kumi.systems/api/interpreter",
   "https://overpass.private.coffee/api/interpreter"
 ];
 
-/** The province boxes, in the order the Overpass wants them. */
+/**
+ * The province boxes.
+ *
+ * Overpass reads a bounding box as south, west, north, east, which is the
+ * latitude first. Written the other way round it reads a box somewhere else
+ * entirely, and the records that come back are real businesses in the wrong
+ * country.
+ */
 const PROVINCES = [
-  { id: "lusaka", name: "Lusaka", box: "27.8,-16.1,29.1,-14.8", area: "Lusaka" },
-  { id: "central", name: "Central", box: "27.2,-16.3,29.6,-14.0", area: "Central" },
-  { id: "copperbelt", name: "Copperbelt", box: "27.0,-14.1,29.6,-11.7", area: "Copperbelt" },
-  { id: "eastern", name: "Eastern", box: "30.6,-14.6,33.2,-12.0", area: "Eastern" },
-  { id: "luapula", name: "Luapula", box: "28.0,-13.6,30.8,-8.4", area: "Luapula" },
-  { id: "muchinga", name: "Muchinga", box: "30.6,-14.2,33.6,-10.6", area: "Muchinga" },
-  { id: "northern", name: "Northern", box: "28.0,-12.6,30.8,-8.2", area: "Northern" },
-  { id: "north-western", name: "North-Western", box: "24.2,-14.2,28.2,-10.5", area: "North-Western" },
-  { id: "southern", name: "Southern", box: "23.8,-18.6,28.6,-16.0", area: "Southern" },
-  { id: "western", name: "Western", box: "21.9,-17.8,25.6,-13.4", area: "Western" }
+  { id: "lusaka", name: "Lusaka", box: "-16.1,27.8,-14.8,29.1", area: "Lusaka" },
+  { id: "central", name: "Central", box: "-16.3,27.2,-14.0,29.6", area: "Central" },
+  { id: "copperbelt", name: "Copperbelt", box: "-14.1,27.0,-11.7,29.6", area: "Copperbelt" },
+  { id: "eastern", name: "Eastern", box: "-14.6,30.6,-12.0,33.2", area: "Eastern" },
+  { id: "luapula", name: "Luapula", box: "-13.6,28.0,-8.4,30.8", area: "Luapula" },
+  { id: "muchinga", name: "Muchinga", box: "-14.2,30.6,-10.6,33.6", area: "Muchinga" },
+  { id: "northern", name: "Northern", box: "-12.6,28.0,-8.2,30.8", area: "Northern" },
+  { id: "north-western", name: "North-Western", box: "-14.2,24.2,-10.5,28.2", area: "North-Western" },
+  { id: "southern", name: "Southern", box: "-18.6,23.8,-16.0,28.6", area: "Southern" },
+  { id: "western", name: "Western", box: "-17.8,21.9,-13.4,25.6", area: "Western" }
 ];
 
 /**
@@ -124,19 +131,26 @@ async function main() {
     process.exit(2);
   }
 
-  // What is already in the database, so a second run adds nothing twice.
-  const existing = await admin.from("places").select("id, name, category, lat, lng, details");
-  if (existing.error) {
-    console.error("Could not read the existing listings: " + existing.error.message);
-    process.exit(1);
+  // What is already in the database, so a second run adds nothing twice. The
+  // read is paged, because the server hands back a thousand rows at a time
+  // and there are now thousands of listings.
+  const existingRows = [];
+  for (let from = 0; ; from += 1000) {
+    const page = await admin.from("places").select("id, name, category, lat, lng, details").range(from, from + 999);
+    if (page.error) {
+      console.error("Could not read the existing listings: " + page.error.message);
+      process.exit(1);
+    }
+    existingRows.push(...(page.data || []));
+    if (!page.data || page.data.length < 1000) break;
   }
   const seen = new Set();
-  for (const row of existing.data || []) {
+  for (const row of existingRows) {
     seen.add(placeKey({ name: row.name, category: row.category, lat: row.lat, lng: row.lng }));
     const osmId = row.details && row.details.osm_id;
     if (osmId) seen.add("osm:" + osmId);
   }
-  console.log("The database holds " + (existing.data || []).length + " listings");
+  console.log("The database holds " + existingRows.length + " listings");
 
   const totals = { fetched: 0, mapped: 0, duplicate: 0, inserted: 0, refused: 0, skipped: 0 };
 

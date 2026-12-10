@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  isInsideZambia,
   mapOsmCategory,
+  nearestProvinceName,
   normaliseOsmPhone,
   osmArea,
   osmPlaceFromElement,
@@ -126,5 +128,56 @@ describe("placeKey", () => {
     const place = { name: "Manda Hills Lodge", category: "guest_house", lat: -15.4172, lng: 28.3745 };
     const other = { name: "Manda Hills Lodge", category: "guest_house", lat: -15.5000, lng: 28.3745 };
     expect(placeKey(place)).not.toBe(placeKey(other));
+  });
+});
+
+
+describe("isInsideZambia", () => {
+  it("takes a place inside the country", () => {
+    expect(isInsideZambia(-15.3875, 28.3228)).toBe(true);
+    expect(isInsideZambia(-17.8412, 25.8558)).toBe(true);
+  });
+
+  it("turns away a place that is somewhere else entirely", () => {
+    // The Canary Islands. A bounding box written the wrong way round reads a
+    // box there, and the records that come back are real businesses in the
+    // wrong country.
+    expect(isInsideZambia(28.1, -15.4)).toBe(false);
+    expect(isInsideZambia(40.7, -74)).toBe(false);
+    expect(isInsideZambia(-33.9, 18.4)).toBe(false);
+  });
+});
+
+describe("nearestProvinceName", () => {
+  it("puts a place in the province of the town people know it by", () => {
+    expect(nearestProvinceName(-15.3875, 28.3228)).toBe("Lusaka");
+    expect(nearestProvinceName(-12.9686, 28.2167)).toBe("Copperbelt");
+    expect(nearestProvinceName(-17.8412, 25.8558)).toBe("Southern");
+    expect(nearestProvinceName(-13.55, 32.65)).toBe("Eastern");
+  });
+});
+
+describe("osmPlaceFromElement", () => {
+  it("leaves out a place whose pin is outside the country", () => {
+    const element = {
+      type: "node",
+      id: 999,
+      lat: 28.1,
+      lon: -15.4,
+      tags: { name: "Hotel Anaga", tourism: "hotel" }
+    };
+    expect(osmPlaceFromElement(element)).toBeNull();
+  });
+
+  it("gives a place the province it is in", () => {
+    const element = {
+      type: "node",
+      id: 1000,
+      lat: -12.9686,
+      lon: 28.2167,
+      tags: { name: "Nkana Guest House", tourism: "guest_house" }
+    };
+    const place = osmPlaceFromElement(element);
+    expect(place?.area).toBe("Copperbelt");
   });
 });

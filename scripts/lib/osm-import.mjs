@@ -126,6 +126,80 @@ export function osmAreaIsForeign(tags) {
 }
 
 /**
+ * The capital of each province.
+ *
+ * The capital is the point a place is judged against, because it is the town
+ * people know the province by. The same list lives in src/lib/provinces.ts.
+ */
+export const PROVINCE_CAPITALS = [
+  { name: "Central", lat: -15.2057, lng: 28.2072 },
+  { name: "Copperbelt", lat: -12.9686, lng: 28.2167 },
+  { name: "Eastern", lat: -13.55, lng: 32.65 },
+  { name: "Luapula", lat: -11.19, lng: 29.42 },
+  { name: "Lusaka", lat: -15.3875, lng: 28.3228 },
+  { name: "Muchinga", lat: -13.13, lng: 31.68 },
+  { name: "Northern", lat: -14.1, lng: 29.16 },
+  { name: "North-Western", lat: -12.17, lng: 26.11 },
+  { name: "Southern", lat: -17.8412, lng: 25.8558 },
+  { name: "Western", lat: -15.25, lng: 23.14 }
+];
+
+/** The distance between two points, in kilometres. */
+function haversineKm(aLat, aLng, bLat, bLng) {
+  const toRadians = (value) => (value * Math.PI) / 180;
+  const dLat = toRadians(bLat - aLat);
+  const dLng = toRadians(bLng - aLng);
+  const h =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRadians(aLat)) * Math.cos(toRadians(bLat)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/**
+ * The province a point belongs to, by the capital that is nearest.
+ *
+ * The boxes the provinces were fetched in overlap, so the box a place came
+ * in is not a safe answer. The nearest capital is.
+ */
+export function nearestProvinceName(lat, lng) {
+  let best = PROVINCE_CAPITALS[0];
+  let bestDistance = Number.POSITIVE_INFINITY;
+  for (const province of PROVINCE_CAPITALS) {
+    const distance = haversineKm(lat, lng, province.lat, province.lng);
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      best = province;
+    }
+  }
+  return best.name;
+}
+
+/**
+ * The country.
+ *
+ * A place whose pin is outside it is not a place here. The guard matters
+ * because a bounding box written in the wrong order reads a box somewhere
+ * else entirely, and the records that come back are real businesses in the
+ * wrong country.
+ */
+export const ZAMBIA_BBOX = {
+  minLat: -18.6,
+  maxLat: -8,
+  minLng: 21.9,
+  maxLng: 34.1
+};
+
+/** Whether a point sits inside the country. */
+export function isInsideZambia(lat, lng) {
+  return (
+    lat >= ZAMBIA_BBOX.minLat &&
+    lat <= ZAMBIA_BBOX.maxLat &&
+    lng >= ZAMBIA_BBOX.minLng &&
+    lng <= ZAMBIA_BBOX.maxLng
+  );
+}
+
+/**
  * The Nearu category for an OSM place, or null when there is no honest one.
  *
  * A place of worship is only brought in when the tag says it is a church.
@@ -257,6 +331,7 @@ export function osmPlaceFromElement(element, options = {}) {
       : null;
   if (!point) return null;
   if (!Number.isFinite(point.lat) || !Number.isFinite(point.lng)) return null;
+  if (!isInsideZambia(point.lat, point.lng)) return null;
 
   const hours = parseOsmHours(tags.opening_hours) || {};
   const phone = normaliseOsmPhone(tags.phone || tags["contact:phone"] || tags["contact:mobile"]);
@@ -266,7 +341,7 @@ export function osmPlaceFromElement(element, options = {}) {
     category,
     lat: point.lat,
     lng: point.lng,
-    area: osmArea(tags, options.area || null),
+    area: osmArea(tags, null) || nearestProvinceName(point.lat, point.lng),
     landmark: osmLandmark(tags),
     phone,
     description: tags.description || tags.note || null,
