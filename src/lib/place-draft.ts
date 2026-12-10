@@ -6,7 +6,7 @@
  */
 
 import { ATTRIBUTES } from "./catalog";
-import { LUSAKA_BBOX, clampToBbox } from "./geo";
+import { ZAMBIA_BBOX, clampToBbox } from "./geo";
 import { normaliseWeekHours, type WeekHours } from "./hours";
 import { bandForRange } from "./price";
 
@@ -55,8 +55,8 @@ const attributeIds = new Set<string>(ATTRIBUTES.map((attribute) => attribute.id)
 /**
  * Build the row a draft is saved as.
  *
- * Two rules matter here. The pin is clamped to Greater Lusaka, because that is
- * the only place this product covers. And the hours are validated, because
+ * Two rules matter here. The pin is clamped to the country, because a pin
+ * outside Zambia is a pin nobody can find. And the hours are validated, because
  * hours that cannot be read break the open now filter for everybody nearby.
  */
 export function buildPlaceDraftRow(payload: PlacePayload): PlaceDraftResult {
@@ -71,7 +71,7 @@ export function buildPlaceDraftRow(payload: PlacePayload): PlaceDraftResult {
     return { ok: false, error: "A pin is required" };
   }
 
-  const pin = clampToBbox({ lat: payload.lat, lng: payload.lng }, LUSAKA_BBOX);
+  const pin = clampToBbox({ lat: payload.lat, lng: payload.lng }, ZAMBIA_BBOX);
   const moved =
     pin.lat !== payload.lat || pin.lng !== payload.lng;
 
@@ -92,7 +92,7 @@ export function buildPlaceDraftRow(payload: PlacePayload): PlaceDraftResult {
   return {
     ok: true,
     warning: moved
-      ? "That pin was outside Greater Lusaka, so it was moved to the edge of the map area."
+      ? "That pin was outside Zambia, so it was moved to the edge of the country."
       : "",
     row: {
       name,

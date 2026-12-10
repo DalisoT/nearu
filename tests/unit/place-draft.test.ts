@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildPlaceDraftRow } from "../../src/lib/place-draft";
-import { LUSAKA_BBOX } from "../../src/lib/geo";
+import { ZAMBIA_BBOX } from "../../src/lib/geo";
 
 const base = {
   name: "Manda Hills Lodge",
@@ -57,26 +57,36 @@ describe("buildPlaceDraftRow", () => {
     expect(built.row.hours).toEqual({ mon: { open: "08:00", close: "17:00" } });
   });
 
-  it("clamps a pin outside Greater Lusaka and says so", () => {
-    const built = buildPlaceDraftRow({ ...base, lat: -12.8, lng: 30.1 });
+  it("clamps a pin outside the country and says so", () => {
+    // North of Zambia, in a country that is not this one.
+    const built = buildPlaceDraftRow({ ...base, lat: -5.2, lng: 30.1 });
     expect(built.ok).toBe(true);
     if (!built.ok) return;
-    // The pin is north of Lusaka and east of the box, so it lands on the
-    // north east corner of the area.
-    expect(built.row.lat).toBe(LUSAKA_BBOX.maxLat);
-    expect(built.row.lng).toBe(LUSAKA_BBOX.maxLng);
-    expect(built.warning).toMatch(/Lusaka/i);
+    expect(built.row.lat).toBe(ZAMBIA_BBOX.maxLat);
+    expect(built.row.lng).toBe(30.1);
+    expect(built.warning).toMatch(/Zambia/i);
   });
 
-  it("clamps a pin south west of the area to the corner", () => {
-    const built = buildPlaceDraftRow({ ...base, lat: -16.4, lng: 27.9 });
+  it("clamps a pin south west of the country to the corner", () => {
+    const built = buildPlaceDraftRow({ ...base, lat: -19.4, lng: 21.0 });
     expect(built.ok).toBe(true);
     if (!built.ok) return;
-    expect(built.row.lat).toBe(LUSAKA_BBOX.minLat);
-    expect(built.row.lng).toBe(LUSAKA_BBOX.minLng);
+    expect(built.row.lat).toBe(ZAMBIA_BBOX.minLat);
+    expect(built.row.lng).toBe(ZAMBIA_BBOX.minLng);
   });
 
-  it("leaves a pin inside Greater Lusaka alone", () => {
+  it("leaves a pin in another province alone", () => {
+    // Ndola. It is not Lusaka, but it is in Zambia, so the pin is where the
+    // operator put it.
+    const built = buildPlaceDraftRow({ ...base, lat: -12.9686, lng: 28.2167 });
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(built.row.lat).toBeCloseTo(-12.9686, 4);
+    expect(built.row.lng).toBeCloseTo(28.2167, 4);
+    expect(built.warning).toBe("");
+  });
+
+  it("leaves a pin inside the country alone", () => {
     const built = buildPlaceDraftRow({ ...base });
     expect(built.ok).toBe(true);
     if (!built.ok) return;
