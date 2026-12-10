@@ -438,6 +438,7 @@ select { appearance: none; background-image: none; padding-right: 11px; }
   margin-bottom: 20px;
 }
 .admin-actions .action { flex: 0 0 auto; }
+.admin-actions .action.subtle { margin-left: 0; }
 
 /* A table with a heading row reads as a table even before the first row. */
 .admin-home > h2 {
