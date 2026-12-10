@@ -44,12 +44,27 @@ export async function saveDraft(payload: PlacePayload): Promise<DraftResult> {
 export async function publishPlace(placeId: string): Promise<ActionResult> {
   await requireAdmin();
   const admin = createAdminClient();
+
+  // A listing with no pin is a name on a list, not a place on the map, so
+  // it is refused here rather than published and regretted.
+  const { data: place, error: readError } = await admin
+    .from("places")
+    .select("lat, lng")
+    .eq("id", placeId)
+    .maybeSingle();
+  if (readError) return { ok: false, error: readError.message };
+  if (!place) return { ok: false, error: "That listing is not here any more." };
+  if (place.lat == null || place.lng == null) {
+    return { ok: false, error: "This listing has no pin yet. Drop the pin on the gate, then publish." };
+  }
+
   const { error } = await admin
     .from("places")
     .update({ status: "live", published_at: new Date().toISOString() })
     .eq("id", placeId);
   if (error) return { ok: false, error: error.message };
   revalidatePath("/");
+  revalidatePath("/admin");
   return { ok: true };
 }
 
@@ -59,6 +74,7 @@ export async function hidePlace(placeId: string): Promise<ActionResult> {
   const { error } = await admin.from("places").update({ status: "hidden" }).eq("id", placeId);
   if (error) return { ok: false, error: error.message };
   revalidatePath("/");
+  revalidatePath("/admin");
   return { ok: true };
 }
 

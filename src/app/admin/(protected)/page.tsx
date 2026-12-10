@@ -1,6 +1,7 @@
 import { createAdminClient } from "../../../lib/supabase/admin";
 import { categoryLabel } from "../../../lib/catalog";
 import { formatPrice } from "../../../lib/price";
+import { ListingActions } from "../../../components/admin/ListingActions";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,14 @@ export default async function AdminHomePage() {
     .order("created_at", { ascending: false })
     .limit(50);
 
-  const rows = data ?? [];
+  // The queue is the point of this page. A draft is a listing that is done
+  // but not on the map yet, so drafts come first and the operator knows
+  // exactly what is waiting for them.
+  const rows = [...(data ?? [])].sort((a, b) => {
+    const rank = (row: { status: string }) => (row.status === "draft" ? 0 : row.status === "live" ? 1 : 2);
+    return rank(a) - rank(b);
+  });
+
   const live = rows.filter((row) => row.status === "live").length;
   const claimed = rows.filter((row) => row.owner_claimed).length;
 
@@ -62,28 +70,35 @@ export default async function AdminHomePage() {
           </p>
         </div>
       ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Category</th>
-              <th>Price</th>
-              <th>Status</th>
-              <th>Owner</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.id}>
-                <td>{row.name}</td>
-                <td>{categoryLabel(row.category)}</td>
-                <td>{formatPrice(row.price_min, row.price_max, row.price_unit)}</td>
-                <td>{row.status}</td>
-                <td>{row.owner_claimed ? "claimed" : ""}</td>
+        <section>
+          <h2>Listings</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Category</th>
+                <th>Price</th>
+                <th>Status</th>
+                <th>Owner</th>
+                <th>Action</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.id}>
+                  <td>{row.name}</td>
+                  <td>{categoryLabel(row.category)}</td>
+                  <td>{formatPrice(row.price_min, row.price_max, row.price_unit)}</td>
+                  <td>{row.status}</td>
+                  <td>{row.owner_claimed ? "claimed" : ""}</td>
+                  <td>
+                    <ListingActions placeId={row.id} status={row.status} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
       )}
     </main>
   );

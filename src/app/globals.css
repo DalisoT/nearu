@@ -440,6 +440,43 @@ select { appearance: none; background-image: none; padding-right: 11px; }
 .admin-actions .action { flex: 0 0 auto; }
 
 /* A table with a heading row reads as a table even before the first row. */
+.admin-home > h2 {
+  font-size: 15px;
+  margin: 24px 0 10px;
+}
+
+/* The one action on a listing row: put it on the map, or take it off. */
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.row-actions button {
+  padding: 5px 10px;
+  font-size: 13px;
+}
+.row-actions button.publish {
+  color: var(--brand);
+  border-color: var(--brand);
+}
+.row-actions button.publish:hover {
+  background: var(--brand);
+  color: #FFFFFF;
+}
+.row-actions button.hide {
+  color: var(--danger);
+  border-color: #F3C6C2;
+  background: var(--danger-tint);
+}
+.row-actions button.hide:hover {
+  background: var(--danger-tint);
+  border-color: var(--danger);
+}
+.row-actions .note {
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .admin-home th, .admin-reports th {
   padding: 10px 14px;
   text-align: left;
