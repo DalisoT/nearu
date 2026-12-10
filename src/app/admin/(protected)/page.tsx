@@ -27,6 +27,12 @@ export default async function AdminHomePage() {
   // How many listings are waiting for a decision. A reported listing is off
   // the map, so this is the number of businesses that are invisible right
   // now because a visitor said something.
+  // The drafts are the places that are done but not on the map yet.
+  const { count: drafts } = await admin
+    .from("places")
+    .select("id", { count: "exact", head: true })
+    .eq("status", "draft");
+
   const { count: waiting } = await admin
     .from("reports")
     .select("id", { count: "exact", head: true })
@@ -45,6 +51,10 @@ export default async function AdminHomePage() {
           <span className="stat-label">live listings</span>
         </div>
         <div className="stat">
+          <span className="stat-value">{drafts ?? 0}</span>
+          <span className="stat-label">drafts to review</span>
+        </div>
+        <div className="stat">
           <span className="stat-value">{claimed}</span>
           <span className="stat-label">claimed by owners</span>
         </div>
@@ -56,6 +66,9 @@ export default async function AdminHomePage() {
 
       <div className="admin-actions">
         <a className="action primary" href="/admin/new">Add a listing</a>
+        <a className={"action" + ((drafts ?? 0) ? "" : " subtle")} href="/admin/queue">
+          Review the queue
+        </a>
         <a className={"action" + (reports ? "" : " subtle")} href="/admin/reports">
           Open the moderation queue
         </a>

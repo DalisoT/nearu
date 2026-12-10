@@ -55,7 +55,14 @@ describe("applyPlaceFilters", () => {
   });
 
   it("drops places that are closed when open now is on", () => {
-    const out = applyPlaceFilters([base], { categories: [], priceBands: [], openNow: true, attributes: [] });
+    // A Wednesday afternoon, because the listing above only opens on a
+    // Thursday evening. Without a fixed moment this test passes or fails
+    // depending on the hour the suite is run at.
+    const out = applyPlaceFilters(
+      [base],
+      { categories: [], priceBands: [], openNow: true, attributes: [] },
+      new Date("2026-12-09T14:00:00.000Z")
+    );
     expect(out.length).toBe(0);
   });
 

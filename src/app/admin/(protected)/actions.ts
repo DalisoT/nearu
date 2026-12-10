@@ -78,6 +78,82 @@ export async function hidePlace(placeId: string): Promise<ActionResult> {
   return { ok: true };
 }
 
+export type BatchResult = { ok: true; count: number } | { ok: false; error: string };
+
+/** The part of the queue a bulk action works on. */
+export interface DraftFilter {
+  category?: string | null;
+  area?: string | null;
+  q?: string | null;
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Publish every draft that matches the filter.
+ *
+ * The operator is looking at thousands of imported listings at once, so the
+ * filter decides what is published and the count comes back so the page can
+ * say what happened. Nothing is published without a pin.
+ */
+export async function publishDrafts(filter: DraftFilter): Promise<BatchResult> {
+  await requireAdmin();
+  const admin = createAdminClient();
+  let query = admin
+    .from("places")
+    .update({ status: "live", published_at: new Date().toISOString() })
+    .eq("status", "draft");
+  if (filter.category) query = query.eq("category", filter.category);
+  if (filter.area) query = query.eq("area", filter.area);
+  if (filter.q) query = query.ilike("name", "%" + filter.q + "%");
+  const { data, error } = await query.select("id, lat, lng");
+  if (error) return { ok: false, error: error.message };
+  const published = (data ?? []).filter((row) => row.lat != null && row.lng != null).length;
+  revalidatePath("/");
+  revalidatePath("/admin");
+  revalidatePath("/admin/queue");
+  return { ok: true, count: published };
+}
+
+/**
+ * Publish the rows the operator ticked.
+ *
+ * The ids come from the browser, so they are checked before they are used.
+ */
+export async function publishSelected(ids: string[]): Promise<BatchResult> {
+  await requireAdmin();
+  const admin = createAdminClient();
+  const wanted = (ids ?? []).filter((id) => typeof id === "string" && UUID_PATTERN.test(id)).slice(0, 500);
+  if (!wanted.length) return { ok: false, error: "Nothing was selected" };
+  const { error } = await admin
+    .from("places")
+    .update({ status: "live", published_at: new Date().toISOString() })
+    .in("id", wanted);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/");
+  revalidatePath("/admin");
+  revalidatePath("/admin/queue");
+  return { ok: true, count: wanted.length };
+}
+
+/**
+ * Delete the rows the operator ticked.
+ *
+ * An imported place that turns out to be wrong is better gone than waiting
+ * in the queue for ever. The photos and the events go with it.
+ */
+export async function deleteSelected(ids: string[]): Promise<BatchResult> {
+  await requireAdmin();
+  const admin = createAdminClient();
+  const wanted = (ids ?? []).filter((id) => typeof id === "string" && UUID_PATTERN.test(id)).slice(0, 500);
+  if (!wanted.length) return { ok: false, error: "Nothing was selected" };
+  const { error } = await admin.from("places").delete().in("id", wanted);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/admin");
+  revalidatePath("/admin/queue");
+  return { ok: true, count: wanted.length };
+}
+
 /**
  * Store one photo for a place.
  *

@@ -438,6 +438,79 @@ select { appearance: none; background-image: none; padding-right: 11px; }
   margin-bottom: 20px;
 }
 .admin-actions .action { flex: 0 0 auto; }
+
+/* The queue of places waiting to be looked at. */
+.admin-queue {
+  max-width: 940px;
+  margin: 0 auto;
+  padding: 24px 20px 64px;
+}
+.admin-queue > h1 { margin-bottom: 6px; }
+.admin-queue > p { color: var(--muted); margin-bottom: 14px; }
+.queue-filters {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr auto;
+  gap: 10px;
+  align-items: end;
+  margin-bottom: 18px;
+}
+.queue-filters label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.queue-box {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+.queue-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.queue-box table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.queue-box td, .queue-box th {
+  padding: 9px 14px;
+  font-size: 14px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+.queue-box th {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+  background: var(--sunk);
+}
+.queue-box tr:last-child td { border-bottom: 0; }
+.queue-box tr:hover td { background: var(--page); }
+.queue-box .tick { width: 44px; }
+.queue-box [role="status"] {
+  padding: 0 16px 12px;
+  color: var(--muted);
+  min-height: 18px;
+}
+.queue-pages {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.queue-pages a { color: var(--brand); font-weight: 560; }
+
 .admin-actions .action.subtle { margin-left: 0; }
 
 /* A table with a heading row reads as a table even before the first row. */

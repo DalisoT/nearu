@@ -108,11 +108,21 @@ export const PLACE_COLUMNS = [
   "updated_at"
 ].join(", ");
 
-export function applyPlaceFilters(places: NearbyPlace[], filters: PlaceFilters): NearbyPlace[] {
+/**
+ * Apply the filters a visitor has set.
+ *
+ * The clock comes in with the arguments so that a test can ask about a
+ * particular moment instead of about whenever the suite happens to run.
+ */
+export function applyPlaceFilters(
+  places: NearbyPlace[],
+  filters: PlaceFilters,
+  now: Date = new Date()
+): NearbyPlace[] {
   return places.filter((place) => {
     if (filters.categories.length > 0 && !filters.categories.includes(place.category)) return false;
     if (!priceMatchesSelection(place.price_min, place.price_max, filters.priceBands)) return false;
-    if (filters.openNow && isOpenAt(place.hours, new Date()) === false) return false;
+    if (filters.openNow && isOpenAt(place.hours, now) === false) return false;
     for (const attribute of filters.attributes) {
       if (place.attributes[attribute] !== true) return false;
     }

@@ -11,6 +11,7 @@
     "test:watch": "vitest",
     "e2e": "playwright test",
     "deploy": "opennextjs-cloudflare build --dangerouslyUseUnsupportedNextVersion && opennextjs-cloudflare deploy"
+    "seed:osm": "node --env-file=.env.local scripts/import-osm.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",
