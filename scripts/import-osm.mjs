@@ -18,7 +18,9 @@ import { osmPlaceFromElement, placeKey } from "./lib/osm-import.mjs";
 
 const ENDPOINTS = [
   "https://overpass.kumi.systems/api/interpreter",
-  "https://overpass-api.de/api/interpreter"
+  "https://overpass-api.de/api/interpreter",
+  "https://overpass.osm.ch/api/interpreter",
+  "https://overpass.private.coffee/api/interpreter"
 ];
 
 /** The province boxes, in the order the Overpass wants them. */
@@ -136,11 +138,19 @@ async function main() {
   }
   console.log("The database holds " + (existing.data || []).length + " listings");
 
-  const totals = { fetched: 0, mapped: 0, duplicate: 0, inserted: 0, refused: 0 };
+  const totals = { fetched: 0, mapped: 0, duplicate: 0, inserted: 0, refused: 0, skipped: 0 };
 
   for (const province of wanted) {
     console.log("\n=== " + province.name);
-    const elements = await fetchElements(province.box);
+    let elements = [];
+    try {
+      elements = await fetchElements(province.box);
+    } catch (error) {
+      // One province being unavailable is not a reason to stop the country.
+      console.error("  skipped: " + error.message);
+      totals.skipped++;
+      continue;
+    }
     totals.fetched += elements.length;
     console.log("  fetched " + elements.length + " places from OpenStreetMap");
 
@@ -213,7 +223,7 @@ async function main() {
     }
   }
 
-  console.log("\nDone. fetched " + totals.fetched + ", mapped " + totals.mapped + ", duplicates " + totals.duplicate + ", drafts written " + totals.inserted + ", refused " + totals.refused);
+  console.log("\nDone. fetched " + totals.fetched + ", mapped " + totals.mapped + ", duplicates " + totals.duplicate + ", drafts written " + totals.inserted + ", refused " + totals.refused + ", provinces skipped " + totals.skipped);
   console.log("Nothing was published. Open the queue in the admin to look at them.");
 }
 

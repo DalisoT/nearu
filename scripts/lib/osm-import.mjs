@@ -77,6 +77,55 @@ const OSM_DAYS = {
 };
 
 /**
+ * The towns of Zambia.
+ *
+ * Used to keep out the places whose own tag says they are somewhere else.
+ * OpenStreetMap carries a number of European chains that were mapped with
+ * the address of the head office, so a place tagged with a Canary island or a
+ * Spanish city is not a place in Zambia whatever its coordinates say.
+ */
+export const ZAMBIA_TOWNS = new Set([
+  "Lusaka", "Kabulonga", "Kafue", "Chisamba", "Chongwe", "Chilanga",
+  "Kabwe", "Kapiri Mushi", "Mkushi", "Mumbwa", "Serenje", "Nachikufu",
+  "Ndola", "Kitwe", "Chingola", "Mufulira", "Luanshya", "Kalulushi",
+  "Chambishi", "Kansenshi", "Chililabombwe", "Nchanga", "Roan Antelope",
+  "Mindolo", "Mpongwe",
+  "Livingstone", "Choma", "Monze", "Kalomo", "Gwembe", "Siavonga",
+  "Namwala", "Kazungula", "Chiawa", "Chirundu", "Kariba", "Mwimba",
+  "Mulobezi", "Zumbo", "Sinazongwe", "Ngonye",
+  "Mongu", "Senanga", "Kaoma", "Kalabo", "Sesheke", "Shanyeke", "Lukango",
+  "Chipata", "Mfuwe", "Katete", "Lundazi", "Petauke", "Sinda", "Chama",
+  "Mansa", "Samfya", "Kapata", "Chiluba", "Kawambwa", "Lubwa", "Mwamosa",
+  "Mpika", "Nakonde", "Chinsali", "Muyu", "Mwashinga", "Kataba",
+  "Manda", "Kasama", "Kaputa", "Mbala", "Isoka", "Chingika", "Mwimbi",
+  "Solwezi", "Mwinilunga", "Zambezi", "Kamina", "Mufumbwe", "Konkola",
+  "Shifwe", "Nkoma", "Manyinga", "Chingula"
+]);
+
+/** The provinces, which are areas in their own right. */
+export const ZAMBIA_PROVINCES = new Set([
+  "Central", "Copperbelt", "Eastern", "Luapula", "Lusaka",
+  "Muchinga", "Northern", "North-Western", "Southern", "Western"
+]);
+
+/**
+ * Whether the place's own tag puts it outside Zambia.
+ *
+ * A tag that names a city which is not a Zambian city means the record is
+ * about somewhere else, so the place is left out rather than shown in the
+ * wrong town.
+ */
+export function osmAreaIsForeign(tags) {
+  for (const key of ["addr:city", "addr:town"]) {
+    const value = tags[key];
+    if (typeof value === "string" && value.trim()) {
+      return !ZAMBIA_TOWNS.has(value.trim());
+    }
+  }
+  return false;
+}
+
+/**
  * The Nearu category for an OSM place, or null when there is no honest one.
  *
  * A place of worship is only brought in when the tag says it is a church.
@@ -197,6 +246,9 @@ export function osmPlaceFromElement(element, options = {}) {
 
   const category = mapOsmCategory(tags);
   if (!category) return null;
+
+  // A record that names a town outside Zambia is not a place here.
+  if (osmAreaIsForeign(tags)) return null;
 
   const point = element.lat !== undefined && element.lon !== undefined
     ? { lat: Number(element.lat), lng: Number(element.lon) }
