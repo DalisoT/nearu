@@ -48,10 +48,12 @@ NEXT_PUBLIC_PMTILES_URL=https://vqdkfzgqnuornwwmkvlj.supabase.co/storage/v1/obje
 NEXT_PUBLIC_NEARU_WHATSAPP=260761038084
 NEXT_PUBLIC_NEARU_EMAIL=hello@nearu.app
 SUPABASE_SERVICE_ROLE_KEY=<service role key>   (build scope, applied to the worker by the deploy step)
+NEARU_ADMIN_PASSWORD=<the passphrase>            (secret, applied to the worker by the deploy step)
+NEARU_ADMIN_SESSION_SECRET=<a long random string>  (secret, applied to the worker by the deploy step)
 
 RUNTIME (Workers & Pages, nearu, Settings, Variables and secrets)
-ADMIN_PASSWORD=<the passphrase>              (secret)
-ADMIN_SESSION_SECRET=<a long random string>  (secret)
+ADMIN_PASSWORD=<the passphrase>              (secret, applied by the build)
+ADMIN_SESSION_SECRET=<a long random string>  (secret, applied by the build)
 ~~~
 
 The six `NEXT_PUBLIC_` values live only in the build scope. Next.js inlines each one while it
@@ -88,7 +90,7 @@ The service worker must not fetch a whole archive before it can answer a
 range request. It used to, which meant every visitor downloaded the whole
 basemap before they saw a tile. It now passes the range to the origin and
 only keeps a file whole when the reader asks for it with the offline button.
-## The service role key cannot be added from the dashboard
+## The worker secrets cannot be added from the dashboard
 
 The dashboard refuses to add a runtime variable to a worker that Workers Builds owns. The dialog
 answers with the single word "Try again" and nothing is applied. It worked before the first Git
@@ -96,10 +98,17 @@ build, because the worker was still the placeholder script the dashboard had upl
 Once the OpenNext build deployed the real script, every "Add variable and deploy" in the
 dashboard failed.
 
-So the secret is applied from inside the build instead. `scripts/apply-runtime-secret.mjs` runs
-`wrangler secret put SUPABASE_SERVICE_ROLE_KEY --name nearu` after the code is deployed, and the
-value comes from the build environment, where Workers Builds puts the build variables. The result
-is a real secret binding on the worker, not a plaintext value.
+So every secret is applied from inside the build instead. `scripts/apply-runtime-secret.mjs` runs
+`wrangler secret put` for `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_PASSWORD` and
+`ADMIN_SESSION_SECRET` after the code is deployed, and the values come from the build
+environment, where Workers Builds keeps the build variables and secrets. The result is a real
+secret binding on the worker, not a plaintext value.
+
+The admin passphrase rides along as the build secret `NEARU_ADMIN_PASSWORD`, and the session
+signing key as `NEARU_ADMIN_SESSION_SECRET`. Both are in `.env.local` as well, so the worker can
+be rebuilt from scratch without anyone having to remember a value from an earlier session. The
+script prints a short fingerprint of each value it applies, so the build log shows that the
+secret landed without printing the secret itself.
 
 After a successful build the worker has four bindings: ADMIN_PASSWORD, ADMIN_SESSION_SECRET and
 SUPABASE_SERVICE_ROLE_KEY as secret_text, and ASSETS for the static files.
