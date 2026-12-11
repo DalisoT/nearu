@@ -130,7 +130,7 @@ export function applyPlaceFilters(
   });
 }
 
-/** The most places one query brings back. The database caps it as well. */
+/** The most places one query brings back. The database's default is the same number. */
 export const NEARBY_PLACE_LIMIT = 400;
 
 export async function listNearbyPlaces(
