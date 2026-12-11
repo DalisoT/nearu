@@ -75,15 +75,25 @@ export function clearReviews(key?: string): void {
   // The place windows a connection opened are found by their key, so the
   // module keeps nothing that has to be cleaned up later. A structure that
   // only grows is a structure that can be used to fill the memory.
-  const prefix = key + ":";
+  const prefix = connectionPrefix(key);
   for (const placeKey of [...placeWindows.keys()]) {
     if (placeKey.startsWith(prefix)) placeWindows.delete(placeKey);
   }
 }
 
+/**
+ * The prefix every place window of one connection starts with.
+ *
+ * The length comes first. An IPv6 address can be the prefix of another one,
+ * the length the first would look like the start of the second.
+ */
+function connectionPrefix(key: string): string {
+  return key.length + ":" + key + ":";
+}
+
 /** The key a place window is stored under, so one connection cannot spend another's. */
 function placeWindowKey(key: string, placeId: string): string {
-  return key + ":" + placeId;
+  return connectionPrefix(key) + placeId;
 }
 
 /** Count one against a window and forget the windows that are over. */

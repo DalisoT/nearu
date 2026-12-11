@@ -31,6 +31,12 @@ describe("the review allowance", () => {
     for (let i = 0; i < REVIEW_MAX_PER_WINDOW; i++) recordReview("addr-1", "place-" + i, now);
     expect(isReviewAllowed("addr-1", "place-99", now)).toBe(false);
     expect(isReviewAllowed("addr-1", "place-99", now + REVIEW_WINDOW_MS + 1)).toBe(true);
+    // The allowance that comes back is a full one and not the tail of the
+    // window that just ended.
+    for (let i = 0; i < REVIEW_MAX_PER_WINDOW; i++) {
+      recordReview("addr-1", "fresh-" + i, now + REVIEW_WINDOW_MS + 1);
+    }
+    expect(reviewCount("addr-1", now + REVIEW_WINDOW_MS + 1)).toBe(REVIEW_MAX_PER_WINDOW);
   });
 
   it("stops one connection on one place after three a day", () => {
