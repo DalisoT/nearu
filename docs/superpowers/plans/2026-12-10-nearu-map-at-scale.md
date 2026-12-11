@@ -545,7 +545,7 @@ git commit -m 'feat: group the pins into bubbles and open them on a click'
 
 **Interfaces:**
 - Consumes: nothing new.
-- Produces: `NearuMap` takes an optional `onMove?: (centre: { lat: number; lng: number }) => void`. `HomeClient` passes `handleMove`.
+- Produces: `NearuMap` takes an optional `onMove?: (view: { lat: number; lng: number; zoom: number }) => void`. `HomeClient` passes `handleMove`.
 
 Today the map fetches around the device's location once and never again, so
 panning to Ndola still shows Lusaka. The map now reports where it settled and
