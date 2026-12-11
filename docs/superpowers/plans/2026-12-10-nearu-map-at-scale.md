@@ -500,7 +500,8 @@ Replace the existing click handler with:
           .getClusterExpansionZoom(clusterId)
           .then((zoom) => {
             // The map may have gone while the answer was on its way.
-            if (instance.isRemoved()) return;
+            // MapLibre 4 has no isRemoved(), so the flag it sets is read.
+            if (instance._removed) return;
             instance.easeTo({ center: geometry.coordinates as [number, number], zoom });
           })
           .catch((error: unknown) => {
