@@ -344,6 +344,16 @@ describe("validateReview", () => {
     expect(result.value.author).toHaveLength(MAX_REVIEW_AUTHOR);
   });
 
+  it("does not cut a character in half", () => {
+    // The last character is an emoji, which takes two bytes to write. Cutting
+    // by bytes would leave half of it behind and the reader would see a
+    // character that is not there.
+    const result = validateReview({ placeId, rating: 5, body: "x".repeat(599) + "😀" });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.body).toBe("x".repeat(599) + "😀");
+  });
+
   it("leaves an empty line and an empty name out", () => {
     const result = validateReview({ placeId, rating: 3, body: "   ", author: "" });
     expect(result.ok).toBe(true);
@@ -366,8 +376,15 @@ describe("reviewAuthorKey", () => {
     expect(reviewAuthorKey("addr-1", placeId, "secret")).not.toBe(reviewAuthorKey("addr-1", placeId, "other"));
   });
 
-  it("does not carry the address in it", () => {
-    expect(reviewAuthorKey("addr-1", placeId, "secret")).not.toContain("addr-1");
+  it("does not carry the address or the secret in it", () => {
+    const key = reviewAuthorKey("addr-1", placeId, "secret");
+    expect(key).toMatch(/^[0-9a-f]{64}$/);
+    expect(key).not.toContain("addr-1");
+    expect(key).not.toContain("secret");
+  });
+
+  it("refuses to work without a secret", () => {
+    expect(() => reviewAuthorKey("addr-1", placeId, "")).toThrow(/secret/i);
   });
 });
 
@@ -446,10 +463,20 @@ export function validateReview(input: unknown): ReviewValidation {
     value: {
       placeId,
       rating,
-      body: text === "" ? null : text.slice(0, MAX_REVIEW_BODY),
-      author: name === "" ? null : name.slice(0, MAX_REVIEW_AUTHOR)
+      body: text === "" ? null : cut(text, MAX_REVIEW_BODY),
+      author: name === "" ? null : cut(name, MAX_REVIEW_AUTHOR)
     }
   };
+}
+
+/**
+ * Cut a piece of text to a length without splitting a character in half.
+ *
+ * The length is in characters, not in bytes, so a piece of text that ends in
+ * an emoji keeps the emoji.
+ */
+function cut(value: string, length: number): string {
+  return Array.from(value).slice(0, length).join("");
 }
 
 /**
@@ -460,6 +487,10 @@ export function validateReview(input: unknown): ReviewValidation {
  * from every other use of that key.
  */
 export function reviewAuthorKey(address: string, placeId: string, secret: string): string {
+  // A missing secret would make the key a plain hash of the address, and
+  // the addresses of the world are a small space to search. The worker holds
+  // one secret and it has to be there.
+  if (!secret) throw new Error("Missing review secret");
   return createHmac("sha256", secret)
     .update("nearu-review-v1:" + address + ":" + placeId, "utf8")
     .digest("hex");
@@ -481,7 +512,7 @@ export function ratingAverage(sum: number, count: number): number | null {
 
 Run: `cmd.exe /c "cd /d <repo> && npx vitest run tests/unit/reviews.test.ts"`
 
-Expected: PASS, 11 tests.
+Expected: PASS, 13 tests.
 
 - [ ] **Step 5: Commit**
 
