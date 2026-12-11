@@ -5,16 +5,22 @@ import { Protocol } from "pmtiles";
 import { useEffect, useRef } from "react";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { NearbyPlace } from "../../lib/supabase/places";
-import { CATEGORIES, categoryById } from "../../lib/catalog";
 import { readTilesHost } from "../../lib/env";
+import { placesCollection } from "../../lib/map/places-collection";
+import {
+  CLUSTER_COUNT_LAYER_ID,
+  CLUSTER_LAYER_ID,
+  CLUSTER_MAX_ZOOM,
+  CLUSTER_RADIUS,
+  DOT_LAYER_ID,
+  SOURCE_ID,
+  clusterLayers
+} from "../../lib/map/layers";
 import { provinceArchiveUrl } from "../../lib/provinces";
 import nearuStyle from "../../../public/styles/nearu.json";
 
 const protocol = new Protocol();
 maplibregl.addProtocol("pmtiles", protocol.tile);
-
-const PLACES_SOURCE_ID = "places";
-const PLACES_LAYER_ID = "place-dots";
 
 const importedStyle = nearuStyle as unknown as maplibregl.StyleSpecification;
 
@@ -65,21 +71,6 @@ function nearuStyleFor(host: string): maplibregl.StyleSpecification {
   };
 }
 
-function placesCollection(places: NearbyPlace[]): GeoJSON.FeatureCollection<GeoJSON.Point> {
-  return {
-    type: "FeatureCollection",
-    features: places.map((place) => ({
-      type: "Feature",
-      geometry: { type: "Point", coordinates: [place.lng, place.lat] },
-      properties: {
-        id: place.id,
-        category: place.category,
-        label: categoryById(place.category).label
-      }
-    }))
-  };
-}
-
 export function NearuMap({ places, center, zoom, provinceId, onSelect }: Props) {
   const container = useRef<HTMLDivElement | null>(null);
   const map = useRef<maplibregl.Map | null>(null);
@@ -112,33 +103,36 @@ export function NearuMap({ places, center, zoom, provinceId, onSelect }: Props) 
 
     // The style loads asynchronously, and only a loaded style accepts new sources and layers.
     instance.on("style.load", () => {
-      instance.addSource(PLACES_SOURCE_ID, {
+      instance.addSource(SOURCE_ID, {
         type: "geojson",
-        data: placesCollection(latest.current.places)
+        data: placesCollection(latest.current.places),
+        // The places are grouped, so two thousand of them read as a map
+        // instead of a pile of overlapping dots.
+        cluster: true,
+        clusterMaxZoom: CLUSTER_MAX_ZOOM,
+        clusterRadius: CLUSTER_RADIUS
       });
-      instance.addLayer({
-        id: PLACES_LAYER_ID,
-        type: "circle",
-        source: PLACES_SOURCE_ID,
-        paint: {
-          "circle-radius": 6,
-          "circle-color": [
-            "match",
-            ["get", "category"],
-            // Every category has its own colour, so a dot says what it is.
-            ...CATEGORIES.flatMap((category) => [category.id, category.color]),
-            "#0E7C66"
-          ] as unknown as maplibregl.ExpressionSpecification,
-          "circle-stroke-width": 1.5,
-          "circle-stroke-color": "#FFFFFF"
-        }
-      });
-      instance.on("click", PLACES_LAYER_ID, (event) => {
+      for (const layer of clusterLayers()) {
+        instance.addLayer(layer as unknown as maplibregl.LayerSpecification);
+      }
+      instance.on("click", DOT_LAYER_ID, (event) => {
         const feature = event.features?.[0];
         if (!feature) return;
         const id = feature.properties?.id as string;
         const match = latest.current.places.find((place) => place.id === id);
         if (match) latest.current.onSelect(match);
+      });
+      instance.on("click", CLUSTER_LAYER_ID, (event) => {
+        const feature = event.features?.[0];
+        if (!feature) return;
+        const clusterId = feature.properties?.cluster_id as number | undefined;
+        const source = instance.getSource(SOURCE_ID) as maplibregl.GeoJSONSource | undefined;
+        if (clusterId === undefined || !source) return;
+        const geometry = feature.geometry as GeoJSON.Point;
+        // The bubble opens up into the places inside it.
+        void source.getClusterExpansionZoom(clusterId).then((zoom) => {
+          instance.easeTo({ center: geometry.coordinates as [number, number], zoom });
+        });
       });
     });
 
@@ -152,7 +146,7 @@ export function NearuMap({ places, center, zoom, provinceId, onSelect }: Props) 
   useEffect(() => {
     const instance = map.current;
     if (!instance) return;
-    const source = instance.getSource(PLACES_SOURCE_ID) as maplibregl.GeoJSONSource | undefined;
+    const source = instance.getSource(SOURCE_ID) as maplibregl.GeoJSONSource | undefined;
     if (!source) return;
     source.setData(placesCollection(places));
   }, [places]);
