@@ -85,7 +85,9 @@ export function clearReviews(key?: string): void {
  * The prefix every place window of one connection starts with.
  *
  * The length comes first. An IPv6 address can be the prefix of another one,
- * the length the first would look like the start of the second.
+ * and "2001:db8::1" and "2001:db8::1:2" are two different addresses, so
+ * the length in front keeps one key's prefix from looking like the start of
+ * another.
  */
 function connectionPrefix(key: string): string {
   return key.length + ":" + key + ":";
