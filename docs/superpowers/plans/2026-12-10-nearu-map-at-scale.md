@@ -175,7 +175,7 @@ export function clusterRadius(count: number): number {
 
 Run: `cmd.exe /c "cd /d <repo> && npx vitest run tests/unit/map-cluster.test.ts"`
 
-Expected: PASS, 7 tests.
+Expected: PASS, 5 tests.
 
 - [ ] **Step 5: Commit**
 
@@ -350,7 +350,7 @@ export function clusterLayers(): MapLayer[] {
 
 Run: `cmd.exe /c "cd /d <repo> && npx vitest run tests/unit/map-cluster.test.ts"`
 
-Expected: PASS, 13 tests.
+Expected: PASS, 11 tests.
 
 - [ ] **Step 5: Commit**
 

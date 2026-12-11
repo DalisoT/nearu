@@ -11,6 +11,7 @@ import { LUSAKA_BBOX } from "../../src/lib/geo";
 const current: ClaimablePlace = {
   id: "11111111-1111-4111-8111-111111111111",
   name: "Manda Hills Lodge",
+  category: "lodge",
   slug: "manda-hills-lodge-1a2b3c",
   status: "live",
   landmark: "after the Manda Road turnoff",
