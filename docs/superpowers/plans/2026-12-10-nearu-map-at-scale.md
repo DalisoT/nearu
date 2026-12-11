@@ -698,7 +698,7 @@ let the visitor think the four hundred are everything.
 In `src/lib/supabase/places.ts`, above `listNearbyPlaces`, add:
 
 ```ts
-/** The most places one query brings back. The database caps it as well. */
+/** The most places one query brings back. The database's default is the same number. */
 export const NEARBY_PLACE_LIMIT = 400;
 ```
 
