@@ -128,6 +128,10 @@ create table if not exists public.analytics_events (
 create index if not exists analytics_kind_created_idx
   on public.analytics_events (kind, created_at desc);
 
+-- The function is dropped first, because a function whose return type
+-- changes cannot be replaced. It can only be dropped and made again.
+drop function if exists public.nearby_places(double precision, double precision, double precision, public.place_category[], text, integer);
+
 create or replace function public.nearby_places(
   p_lat double precision,
   p_lng double precision,

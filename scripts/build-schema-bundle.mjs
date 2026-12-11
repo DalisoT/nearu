@@ -17,7 +17,8 @@ const MIGRATIONS = [
   "supabase/migrations/202612030004_kind_reason_checks.sql",
   "supabase/migrations/202612030005_private_table_revoke.sql",
   "supabase/migrations/202612030006_national.sql",
-  "supabase/migrations/202612030007_reviews.sql"
+  "supabase/migrations/202612030007_reviews.sql",
+  "supabase/migrations/202612030008_rating_trigger_fix.sql"
 ];
 
 const HEADER = [

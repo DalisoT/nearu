@@ -23,6 +23,10 @@ alter type public.place_category add value if not exists 'campsite';
 -- whole country and hold a connection open while it did it. Three hundred
 -- kilometres reaches most of a province and stops there.
 
+-- The function is dropped first, because a function whose return type
+-- changes cannot be replaced. It can only be dropped and made again.
+drop function if exists public.nearby_places(double precision, double precision, double precision, public.place_category[], text, integer);
+
 create or replace function public.nearby_places(
   p_lat double precision,
   p_lng double precision,

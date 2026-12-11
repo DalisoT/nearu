@@ -5,6 +5,10 @@
 -- whatever the caller sent. Without this clamp a single call could scan the
 -- whole country and hold a connection open while it did it.
 
+-- The function is dropped first, because a function whose return type
+-- changes cannot be replaced. It can only be dropped and made again.
+drop function if exists public.nearby_places(double precision, double precision, double precision, public.place_category[], text, integer);
+
 create or replace function public.nearby_places(
   p_lat double precision,
   p_lng double precision,
