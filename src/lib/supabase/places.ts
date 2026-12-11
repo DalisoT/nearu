@@ -130,6 +130,9 @@ export function applyPlaceFilters(
   });
 }
 
+/** The most places one query brings back. The database caps it as well. */
+export const NEARBY_PLACE_LIMIT = 400;
+
 export async function listNearbyPlaces(
   client: SupabaseClient,
   options: { lat: number; lng: number; radiusM: number; categories?: string[]; query?: string; limit?: number }
@@ -140,7 +143,7 @@ export async function listNearbyPlaces(
     p_radius_m: options.radiusM,
     p_categories: options.categories && options.categories.length > 0 ? options.categories : null,
     p_query: options.query && options.query.length > 0 ? options.query : null,
-    p_limit: options.limit ?? 400
+    p_limit: options.limit ?? NEARBY_PLACE_LIMIT
   });
   if (error) throw new Error("nearby_places failed: " + error.message);
   return (data ?? []) as NearbyPlace[];

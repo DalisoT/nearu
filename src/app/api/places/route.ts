@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { parsePlaceParams } from "../../../lib/place-params";
-import { applyPlaceFilters, listNearbyPlaces } from "../../../lib/supabase/places";
+import { NEARBY_PLACE_LIMIT, applyPlaceFilters, listNearbyPlaces } from "../../../lib/supabase/places";
 import { createPublicClient } from "../../../lib/supabase/public";
 
 
@@ -14,7 +14,8 @@ export async function GET(request: Request) {
       lng: params.lng,
       radiusM: params.radiusM,
       categories: params.categories,
-      query: params.query
+      query: params.query,
+      limit: NEARBY_PLACE_LIMIT
     });
     const filtered = applyPlaceFilters(places, {
       categories: params.categories,
@@ -22,7 +23,11 @@ export async function GET(request: Request) {
       openNow: params.openNow,
       attributes: params.attributes
     });
-    return NextResponse.json({ places: filtered, count: filtered.length });
+    return NextResponse.json({
+      places: filtered,
+      count: filtered.length,
+      truncated: places.length >= NEARBY_PLACE_LIMIT
+    });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
     return NextResponse.json({ error: message, places: [], count: 0 }, { status: 500 });

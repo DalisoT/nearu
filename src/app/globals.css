@@ -328,6 +328,11 @@ select { appearance: none; background-image: none; padding-right: 11px; }
 }
 .place-list.empty p { margin: 0 0 6px; }
 .place-list.empty p:last-child { margin: 0; }
+.place-list-note {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 0 0 8px;
+}
 /* ---------------------------------------------------------------------- */
 /* The operator's side                                                  */
 /* ---------------------------------------------------------------------- */

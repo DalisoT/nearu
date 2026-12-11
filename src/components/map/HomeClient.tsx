@@ -29,6 +29,7 @@ export function HomeClient() {
   const [places, setPlaces] = useState<NearbyPlace[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [truncated, setTruncated] = useState(false);
 
   useEffect(() => {
     // A link back from a listing carries the place on the map, and that
@@ -64,6 +65,7 @@ export function HomeClient() {
       .then((response) => response.json())
       .then((data) => {
         setPlaces(data.places ?? []);
+        setTruncated(Boolean(data.truncated));
         setError(null);
       })
       .catch((cause) => {
@@ -140,7 +142,7 @@ export function HomeClient() {
         <FilterSheet filters={filters} onChange={setFilters} />
         {loading ? <p>Loading places…</p> : null}
         {error ? <p role="alert">{error}</p> : null}
-        <PlaceList places={places} onSelect={handleSelect} />
+        <PlaceList places={places} onSelect={handleSelect} truncated={truncated} />
       </section>
     </main>
   );
