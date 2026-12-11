@@ -576,6 +576,12 @@ describe("the review allowance", () => {
     for (let i = 0; i < REVIEW_MAX_PER_WINDOW; i++) recordReview("addr-1", "place-" + i, now);
     expect(isReviewAllowed("addr-1", "place-99", now)).toBe(false);
     expect(isReviewAllowed("addr-1", "place-99", now + REVIEW_WINDOW_MS + 1)).toBe(true);
+    // The allowance that comes back is a full one and not the tail of the
+    // window that just ended.
+    for (let i = 0; i < REVIEW_MAX_PER_WINDOW; i++) {
+      recordReview("addr-1", "fresh-" + i, now + REVIEW_WINDOW_MS + 1);
+    }
+    expect(reviewCount("addr-1", now + REVIEW_WINDOW_MS + 1)).toBe(REVIEW_MAX_PER_WINDOW);
   });
 
   it("stops one connection on one place after three a day", () => {
@@ -716,15 +722,25 @@ export function clearReviews(key?: string): void {
   // The place windows a connection opened are found by their key, so the
   // module keeps nothing that has to be cleaned up later. A structure that
   // only grows is a structure that can be used to fill the memory.
-  const prefix = key + ":";
+  const prefix = connectionPrefix(key);
   for (const placeKey of [...placeWindows.keys()]) {
     if (placeKey.startsWith(prefix)) placeWindows.delete(placeKey);
   }
 }
 
+/**
+ * The prefix every place window of one connection starts with.
+ *
+ * The length comes first. An IPv6 address can be the prefix of another one,
+ * the length the first would look like the start of the second.
+ */
+function connectionPrefix(key: string): string {
+  return key.length + ":" + key + ":";
+}
+
 /** The key a place window is stored under, so one connection cannot spend another's. */
 function placeWindowKey(key: string, placeId: string): string {
-  return key + ":" + placeId;
+  return connectionPrefix(key) + placeId;
 }
 
 /** Count one against a window and forget the windows that are over. */
