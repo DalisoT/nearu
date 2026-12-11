@@ -110,8 +110,38 @@ describe("clusterLayers", () => {
     expect(count.layout?.["text-field"]).toEqual(["get", "point_count_abbreviated"]);
   });
 
+  it("keeps the number on the bubble when the basemap labels collide", () => {
+    expect(clusterLayers()[1].layout?.["text-allow-overlap"]).toBe(true);
+  });
+
   it("groups places that are near each other, and stops at the zoom where they are shown one by one", () => {
-    expect(CLUSTER_RADIUS).toBeGreaterThan(0);
-    expect(CLUSTER_MAX_ZOOM).toBeGreaterThan(9);
+    expect(CLUSTER_RADIUS).toBe(48);
+    expect(CLUSTER_MAX_ZOOM).toBe(13);
   });
 });
+
+describe("the bubble on the map and the bubble in the code", () => {
+  it("are the same size at every count", () => {
+    const layers = clusterLayers();
+    const expression = layers[0].paint?.["circle-radius"];
+    for (const count of [1, 9, 10, 11, 49, 50, 51, 199, 200, 201, 400]) {
+      expect(stepRadius(expression, count)).toBe(clusterRadius(count));
+    }
+  });
+});
+
+/**
+ * What MapLibre's step expression gives for a count.
+ *
+ * The expression is ["step", input, base, stop, value, stop, value], and MapLibre
+ * takes the new value when the count reaches the stop. The map reads the
+ * table and this test reads the expression, so the two are held together.
+ */
+function stepRadius(expression: unknown, count: number): number {
+  const parts = expression as Array<string | number>;
+  let value = parts[2] as number;
+  for (let index = 3; index < parts.length; index += 2) {
+    if (count >= (parts[index] as number)) value = parts[index + 1] as number;
+  }
+  return value;
+}

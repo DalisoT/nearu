@@ -12,7 +12,7 @@ export const DOT_LAYER_ID = "place-dots";
 
 /** Above this zoom the places are shown one by one. */
 export const CLUSTER_MAX_ZOOM = 13;
-/** How near two places have to be to be counted as one. */
+/** How near two places have to be to be counted as one, in pixels on the screen. */
 export const CLUSTER_RADIUS = 48;
 
 /**
@@ -63,7 +63,10 @@ export function clusterLayers(): MapLayer[] {
       layout: {
         "text-field": ["get", "point_count_abbreviated"],
         "text-font": ["Noto Sans Regular"],
-        "text-size": 12
+        "text-size": 12,
+        // The number on a bubble must not be lost to a label collision with
+        // the place names on the basemap underneath it.
+        "text-allow-overlap": true
       },
       paint: { "text-color": "#FFFFFF" }
     },
