@@ -50,10 +50,20 @@ export function validateReview(input: unknown): ReviewValidation {
     value: {
       placeId,
       rating,
-      body: text === "" ? null : text.slice(0, MAX_REVIEW_BODY),
-      author: name === "" ? null : name.slice(0, MAX_REVIEW_AUTHOR)
+      body: text === "" ? null : cut(text, MAX_REVIEW_BODY),
+      author: name === "" ? null : cut(name, MAX_REVIEW_AUTHOR)
     }
   };
+}
+
+/**
+ * Cut a piece of text to a length without splitting a character in half.
+ *
+ * The length is in characters, not in bytes, so a piece of text that ends in
+ * an emoji keeps the emoji.
+ */
+function cut(value: string, length: number): string {
+  return Array.from(value).slice(0, length).join("");
 }
 
 /**
@@ -64,6 +74,10 @@ export function validateReview(input: unknown): ReviewValidation {
  * from every other use of that key.
  */
 export function reviewAuthorKey(address: string, placeId: string, secret: string): string {
+  // A missing secret would make the key a plain hash of the address, and
+  // the addresses of the world are a small space to search. The worker holds
+  // one secret and it has to be there.
+  if (!secret) throw new Error("Missing review secret");
   return createHmac("sha256", secret)
     .update("nearu-review-v1:" + address + ":" + placeId, "utf8")
     .digest("hex");
