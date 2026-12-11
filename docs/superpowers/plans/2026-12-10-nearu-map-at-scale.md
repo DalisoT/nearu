@@ -1,3 +1,189 @@
+# The map that can carry the country Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** The map groups nearby pins into count bubbles and fetches the country the visitor is looking at, so two thousand five hundred places read as a map rather than a pile.
+
+**Architecture:** Two pure modules hold everything that can be tested without a browser. `src/lib/map/places-collection.ts` builds the GeoJSON and the cluster radius maths; `src/lib/map/layers.ts` holds the three layer definitions. `NearuMap` gains an `onMove` callback and reports its centre once the movement settles, and `HomeClient` uses that centre as the centre of the query, so a pan brings the places of the place you panned to.
+
+**Tech Stack:** Next.js 15 App Router, TypeScript, MapLibre GL 4, Vitest, plain CSS.
+
+## Global Constraints
+
+- Plain CSS. No Tailwind. New rules go in `src/app/globals.css`.
+- The map style is `public/styles/nearu.json`. Its glyphs live in the `fonts` folder of the basemap bucket and the only font stack it uses is `Noto Sans Regular`.
+- The places query is capped at 400 rows by `public.nearby_places`. This plan does not raise the cap.
+- The radius slider keeps its meaning of "within so many kilometres of what you are looking at" and keeps its range of 1 to 150.
+- The dot layer keeps the id `place-dots`, so the click handler and the styles that point at it keep working.
+- Every commit is one focused change and ends with a green `npm test` and a green `npm run build`.
+- On Windows, run npm through `cmd.exe /c "cd /d <repo> && ..."`. Run git through PowerShell so a single quoted commit message survives.
+- Do not run `opennextjs-cloudflare build` on this machine. The build happens on Cloudflare.
+
+## File Structure
+
+- Create `src/lib/map/places-collection.ts` — the GeoJSON collection and the cluster radius maths. Pure, no dependencies.
+- Create `src/lib/map/layers.ts` — the layer ids and the three layer definitions. Pure, no dependencies.
+- Create `tests/unit/map-cluster.test.ts` — the tests for both modules.
+- Modify `src/components/map/NearuMap.tsx` — the clustered source, the three layers, the cluster click, the `onMove` callback.
+- Modify `src/components/map/HomeClient.tsx` — the centre of the map is the centre of the query.
+- Modify `src/components/map/PlaceList.tsx` — the note when the map is showing the nearest four hundred.
+- Modify `src/app/api/places/route.ts` — the `truncated` flag.
+- Modify `src/lib/supabase/places.ts` — the limit constant.
+
+---
+
+### Task 1: The pins and the bubble sizes
+
+**Files:**
+- Create: `src/lib/map/places-collection.ts`
+- Test: `tests/unit/map-cluster.test.ts`
+
+**Interfaces:**
+- Consumes: `NearbyPlace` from `src/lib/supabase/places`, `categoryById` from `src/lib/catalog`.
+- Produces: `placesCollection(places: NearbyPlace[]): GeoJSON.FeatureCollection<GeoJSON.Point, PlaceProperties>`, `clusterRadius(count: number): number`, and the `PlaceProperties` type.
+
+- [ ] **Step 1: Write the failing test**
+
+Create `tests/unit/map-cluster.test.ts`:
+
+```ts
+import { describe, expect, it } from "vitest";
+import { clusterRadius, placesCollection } from "../../src/lib/map/places-collection";
+import type { NearbyPlace } from "../../src/lib/supabase/places";
+
+const lodge: NearbyPlace = {
+  id: "38d706bf-da45-41ad-9a7d-e5edbf4cc827",
+  slug: "manda-hills-lodge-1a2b3c",
+  name: "Manda Hills Lodge",
+  tagline: null,
+  category: "lodge",
+  lat: -15.4172,
+  lng: 28.3745,
+  price_band: "k51_150",
+  price_min: 350,
+  price_max: 600,
+  price_unit: "per_night",
+  price_note: null,
+  area: "Kabulonga",
+  landmark: "after the Manda Road turnoff",
+  owner_claimed: true,
+  hours: { thu: { open: "18:00", close: "03:00" } },
+  attributes: { parking: true },
+  distance_m: 3200
+};
+
+describe("placesCollection", () => {
+  it("puts every place on the map as a point", () => {
+    const collection = placesCollection([lodge]);
+    expect(collection.type).toBe("FeatureCollection");
+    expect(collection.features).toHaveLength(1);
+    expect(collection.features[0].geometry.coordinates).toEqual([28.3745, -15.4172]);
+  });
+
+  it("carries the id and the category on every pin", () => {
+    const collection = placesCollection([lodge]);
+    expect(collection.features[0].properties).toEqual({
+      id: lodge.id,
+      category: "lodge",
+      label: "Lodge"
+    });
+  });
+
+  it("copes with nothing to show", () => {
+    expect(placesCollection([]).features).toHaveLength(0);
+  });
+});
+
+describe("clusterRadius", () => {
+  it("grows with the number of places in the bubble", () => {
+    expect(clusterRadius(1)).toBeLessThan(clusterRadius(20));
+    expect(clusterRadius(20)).toBeLessThan(clusterRadius(80));
+    expect(clusterRadius(80)).toBeLessThan(clusterRadius(300));
+  });
+
+  it("stops growing, so a big bubble does not cover the screen", () => {
+    expect(clusterRadius(300)).toBe(clusterRadius(3000));
+  });
+});
+```
+
+- [ ] **Step 2: Run the test to see it fail**
+
+Run: `cmd.exe /c "cd /d <repo> && npx vitest run tests/unit/map-cluster.test.ts"`
+
+Expected: FAIL with "Cannot find module '../../src/lib/map/places-collection'".
+
+- [ ] **Step 3: Write the implementation**
+
+Create `src/lib/map/places-collection.ts`:
+
+```ts
+import type { NearbyPlace } from "../supabase/places";
+import { categoryById } from "../catalog";
+
+/**
+ * What every pin carries.
+ *
+ * The id is what a click is matched on, and the category is what gives the
+ * pin its colour and its name.
+ */
+export interface PlaceProperties {
+  id: string;
+  category: string;
+  label: string;
+}
+
+/**
+ * The pins, as the map wants them.
+ *
+ * The coordinates are longitude first, because that is the order the map
+ * reads them in.
+ */
+export function placesCollection(
+  places: NearbyPlace[]
+): GeoJSON.FeatureCollection<GeoJSON.Point, PlaceProperties> {
+  return {
+    type: "FeatureCollection",
+    features: places.map((place) => ({
+      type: "Feature",
+      geometry: { type: "Point", coordinates: [place.lng, place.lat] },
+      properties: {
+        id: place.id,
+        category: place.category,
+        label: categoryById(place.category).label
+      }
+    }))
+  };
+}
+
+/**
+ * The radius of a bubble.
+ *
+ * The bubble grows with the number of places in it, but it stops growing.
+ * A bubble for three hundred places would cover half the screen, and the
+ * number on it would be too small to read.
+ */
+export function clusterRadius(count: number): number {
+  if (count < 10) return 16;
+  if (count < 50) return 22;
+  if (count < 200) return 28;
+  return 34;
+}
+```
+
+- [ ] **Step 4: Run the test to see it pass**
+
+Run: `cmd.exe /c "cd /d <repo> && npx vitest run tests/unit/map-cluster.test.ts"`
+
+Expected: PASS, 7 tests.
+
+- [ ] **Step 5: Commit**
+
+```
+git add src/lib/map/places-collection.ts tests/unit/map-cluster.test.ts
+git commit -m 'feat: build the pins and the bubble sizes as pure functions'
+```
+
 ### Task 2: The three layers
 
 **Files:**
