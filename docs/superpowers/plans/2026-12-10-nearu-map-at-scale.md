@@ -40,7 +40,11 @@
 
 **Interfaces:**
 - Consumes: `NearbyPlace` from `src/lib/supabase/places`, `categoryById` from `src/lib/catalog`.
-- Produces: `placesCollection(places: NearbyPlace[]): GeoJSON.FeatureCollection<GeoJSON.Point, PlaceProperties>`, `clusterRadius(count: number): number`, and the `PlaceProperties` type.
+- Produces: `placesCollection(places: NearbyPlace[]): GeoJSON.FeatureCollection<GeoJSON.Point, PlaceProperties>`, `clusterRadius(count: number): number`, `CLUSTER_BASE_RADIUS: number`, `CLUSTER_RADIUS_STEPS: [number, number][]`, and the `PlaceProperties` type.
+
+The bubble sizes live in one table. `clusterRadius` reads it, and the map's
+layer expression reads it too, so the number on the bubble and the number the
+code returns can never disagree.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -48,7 +52,11 @@ Create `tests/unit/map-cluster.test.ts`:
 
 ```ts
 import { describe, expect, it } from "vitest";
-import { clusterRadius, placesCollection } from "../../src/lib/map/places-collection";
+import {
+  CLUSTER_BASE_RADIUS,
+  clusterRadius,
+  placesCollection
+} from "../../src/lib/map/places-collection";
 import type { NearbyPlace } from "../../src/lib/supabase/places";
 
 const lodge: NearbyPlace = {
@@ -104,6 +112,15 @@ describe("clusterRadius", () => {
   it("stops growing, so a big bubble does not cover the screen", () => {
     expect(clusterRadius(300)).toBe(clusterRadius(3000));
   });
+
+  it("grows exactly where the table says it does", () => {
+    expect(clusterRadius(9)).toBe(CLUSTER_BASE_RADIUS);
+    expect(clusterRadius(10)).toBe(22);
+    expect(clusterRadius(49)).toBe(22);
+    expect(clusterRadius(50)).toBe(28);
+    expect(clusterRadius(199)).toBe(28);
+    expect(clusterRadius(200)).toBe(34);
+  });
 });
 ```
 
@@ -156,18 +173,32 @@ export function placesCollection(
   };
 }
 
+/** The size of a bubble with fewer than ten places in it. */
+export const CLUSTER_BASE_RADIUS = 16;
+
 /**
- * The radius of a bubble.
+ * Where the bubble grows, and how big it gets.
  *
- * The bubble grows with the number of places in it, but it stops growing.
- * A bubble for three hundred places would cover half the screen, and the
- * number on it would be too small to read.
+ * The bubble grows with the number of places in it, but it stops growing. A
+ * bubble for three hundred places would cover half the screen, and the number
+ * on it would be too small to read.
+ *
+ * The map reads the same table, so there is one answer to how big a bubble
+ * is and not two that can drift apart.
  */
+export const CLUSTER_RADIUS_STEPS: [number, number][] = [
+  [10, 22],
+  [50, 28],
+  [200, 34]
+];
+
+/** The radius of a bubble. */
 export function clusterRadius(count: number): number {
-  if (count < 10) return 16;
-  if (count < 50) return 22;
-  if (count < 200) return 28;
-  return 34;
+  let radius = CLUSTER_BASE_RADIUS;
+  for (const [cut, size] of CLUSTER_RADIUS_STEPS) {
+    if (count >= cut) radius = size;
+  }
+  return radius;
 }
 ```
 
@@ -175,7 +206,7 @@ export function clusterRadius(count: number): number {
 
 Run: `cmd.exe /c "cd /d <repo> && npx vitest run tests/unit/map-cluster.test.ts"`
 
-Expected: PASS, 5 tests.
+Expected: PASS, 8 tests.
 
 - [ ] **Step 5: Commit**
 
@@ -263,6 +294,7 @@ Create `src/lib/map/layers.ts`:
 
 ```ts
 import { CATEGORIES } from "../catalog";
+import { CLUSTER_BASE_RADIUS, CLUSTER_RADIUS_STEPS } from "./places-collection";
 
 /** The source the places are drawn from. */
 export const SOURCE_ID = "places";
@@ -310,7 +342,12 @@ export function clusterLayers(): MapLayer[] {
         "circle-color": "#0E7C66",
         "circle-stroke-width": 2,
         "circle-stroke-color": "#FFFFFF",
-        "circle-radius": ["step", ["get", "point_count"], 16, 10, 22, 50, 28, 200, 34]
+        "circle-radius": [
+          "step",
+          ["get", "point_count"],
+          CLUSTER_BASE_RADIUS,
+          ...CLUSTER_RADIUS_STEPS.flat()
+        ]
       }
     },
     {
@@ -350,7 +387,7 @@ export function clusterLayers(): MapLayer[] {
 
 Run: `cmd.exe /c "cd /d <repo> && npx vitest run tests/unit/map-cluster.test.ts"`
 
-Expected: PASS, 11 tests.
+Expected: PASS, 13 tests.
 
 - [ ] **Step 5: Commit**
 
