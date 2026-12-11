@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { clusterRadius, placesCollection } from "../../src/lib/map/places-collection";
+import {
+  CLUSTER_BASE_RADIUS,
+  clusterRadius,
+  placesCollection
+} from "../../src/lib/map/places-collection";
 import type { NearbyPlace } from "../../src/lib/supabase/places";
 
 const lodge: NearbyPlace = {
@@ -54,5 +58,14 @@ describe("clusterRadius", () => {
 
   it("stops growing, so a big bubble does not cover the screen", () => {
     expect(clusterRadius(300)).toBe(clusterRadius(3000));
+  });
+
+  it("grows exactly where the table says it does", () => {
+    expect(clusterRadius(9)).toBe(CLUSTER_BASE_RADIUS);
+    expect(clusterRadius(10)).toBe(22);
+    expect(clusterRadius(49)).toBe(22);
+    expect(clusterRadius(50)).toBe(28);
+    expect(clusterRadius(199)).toBe(28);
+    expect(clusterRadius(200)).toBe(34);
   });
 });

@@ -36,16 +36,30 @@ export function placesCollection(
   };
 }
 
+/** The size of a bubble with fewer than ten places in it. */
+export const CLUSTER_BASE_RADIUS = 16;
+
 /**
- * The radius of a bubble.
+ * Where the bubble grows, and how big it gets.
  *
- * The bubble grows with the number of places in it, but it stops growing.
- * A bubble for three hundred places would cover half the screen, and the
- * number on it would be too small to read.
+ * The bubble grows with the number of places in it, but it stops growing. A
+ * bubble for three hundred places would cover half the screen, and the number
+ * on it would be too small to read.
+ *
+ * The map reads the same table, so there is one answer to how big a bubble
+ * is and not two that can drift apart.
  */
+export const CLUSTER_RADIUS_STEPS: [number, number][] = [
+  [10, 22],
+  [50, 28],
+  [200, 34]
+];
+
+/** The radius of a bubble. */
 export function clusterRadius(count: number): number {
-  if (count < 10) return 16;
-  if (count < 50) return 22;
-  if (count < 200) return 28;
-  return 34;
+  let radius = CLUSTER_BASE_RADIUS;
+  for (const [cut, size] of CLUSTER_RADIUS_STEPS) {
+    if (count >= cut) radius = size;
+  }
+  return radius;
 }
