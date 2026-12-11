@@ -15,14 +15,16 @@ const MIGRATIONS = [
   "supabase/migrations/202612030002_rls.sql",
   "supabase/migrations/202612030003_nearby_radius_clamp.sql",
   "supabase/migrations/202612030004_kind_reason_checks.sql",
-  "supabase/migrations/202612030005_private_table_revoke.sql"
+  "supabase/migrations/202612030005_private_table_revoke.sql",
+  "supabase/migrations/202612030006_national.sql",
+  "supabase/migrations/202612030007_reviews.sql"
 ];
 
 const HEADER = [
   "-- Nearu v1 - the whole schema, in one file.",
   "--",
   "-- Paste this whole thing into the Supabase SQL editor (Dashboard -> your project",
-  "-- -> SQL editor -> New query) and run it once. It is the four migrations in",
+  "-- -> SQL editor -> New query) and run it once. It is every migration in",
   "-- order, plus the storage bucket the listing photos go into.",
   "--",
   "-- Every statement is idempotent, so running it twice is safe.",

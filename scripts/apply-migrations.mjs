@@ -30,7 +30,8 @@ const MIGRATIONS = [
   "supabase/migrations/202612030003_nearby_radius_clamp.sql",
   "supabase/migrations/202612030004_kind_reason_checks.sql",
   "supabase/migrations/202612030005_private_table_revoke.sql",
-  "supabase/migrations/202612030006_national.sql"
+  "supabase/migrations/202612030006_national.sql",
+  "supabase/migrations/202612030007_reviews.sql"
 ];
 
 async function main() {
