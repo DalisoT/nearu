@@ -4,6 +4,15 @@ import {
   clusterRadius,
   placesCollection
 } from "../../src/lib/map/places-collection";
+import {
+  CLUSTER_COUNT_LAYER_ID,
+  CLUSTER_LAYER_ID,
+  CLUSTER_MAX_ZOOM,
+  CLUSTER_RADIUS,
+  DOT_LAYER_ID,
+  SOURCE_ID,
+  clusterLayers
+} from "../../src/lib/map/layers";
 import type { NearbyPlace } from "../../src/lib/supabase/places";
 
 const lodge: NearbyPlace = {
@@ -67,5 +76,42 @@ describe("clusterRadius", () => {
     expect(clusterRadius(50)).toBe(28);
     expect(clusterRadius(199)).toBe(28);
     expect(clusterRadius(200)).toBe(34);
+  });
+});
+
+describe("clusterLayers", () => {
+  it("draws a bubble, a number on it and the single pins", () => {
+    const layers = clusterLayers();
+    expect(layers.map((layer) => layer.id)).toEqual([
+      CLUSTER_LAYER_ID,
+      CLUSTER_COUNT_LAYER_ID,
+      DOT_LAYER_ID
+    ]);
+  });
+
+  it("draws the bubbles and the numbers over the clustered places", () => {
+    const layers = clusterLayers();
+    expect(layers[0].filter).toEqual(["has", "point_count"]);
+    expect(layers[1].filter).toEqual(["has", "point_count"]);
+  });
+
+  it("draws the single pins over the places that are not in a bubble", () => {
+    expect(clusterLayers()[2].filter).toEqual(["!", ["has", "point_count"]]);
+  });
+
+  it("keeps the id the dot layer already had", () => {
+    expect(DOT_LAYER_ID).toBe("place-dots");
+    expect(SOURCE_ID).toBe("places");
+  });
+
+  it("writes the number in the font the style already has", () => {
+    const count = clusterLayers()[1];
+    expect(count.layout?.["text-font"]).toEqual(["Noto Sans Regular"]);
+    expect(count.layout?.["text-field"]).toEqual(["get", "point_count_abbreviated"]);
+  });
+
+  it("groups places that are near each other, and stops at the zoom where they are shown one by one", () => {
+    expect(CLUSTER_RADIUS).toBeGreaterThan(0);
+    expect(CLUSTER_MAX_ZOOM).toBeGreaterThan(9);
   });
 });
