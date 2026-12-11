@@ -781,42 +781,60 @@ and change the returned markup to:
     <>
       {truncated ? (
         <p className="place-list-note">
-          Showing the nearest four hundred. Zoom in or narrow the filters for more.
+          We looked at the nearest {NEARBY_PLACE_LIMIT.toLocaleString()} places. Narrow the
+          filters to see the ones that match.
         </p>
       ) : null}
-      <ul className="place-list">
-        {places.map((place) => {
-          const open = isOpenAt(place.hours, new Date());
-          const status = open === null ? null : open ? "Open now" : nextOpenLabel(place.hours, new Date());
-          return (
-            <li key={place.id}>
-              <button type="button" onClick={() => onSelect(place)}>
-                <span className="place-name">
-                  <span
-                    className="place-dot"
-                    style={{ background: categoryById(place.category).color }}
-                    aria-hidden="true"
-                  />
-                  {place.name}
-                  {place.owner_claimed ? <span title="Listed by owner">✓</span> : null}
-                </span>
-                <span className="place-meta">
-                  {categoryLabel(place.category)} · {formatPrice(place.price_min, place.price_max, place.price_unit)}
-                </span>
-                <span className="place-meta">
-                  {status ?? ""}
-                  {place.distance_m != null ? " · " + (place.distance_m / 1000).toFixed(1) + " km" : ""}
-                </span>
-                {place.landmark ? <span className="place-meta">{place.landmark}</span> : null}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      {places.length === 0 ? (
+        <div className="place-list empty">
+          <p>Nothing here yet.</p>
+          <p>Are you the owner of a place in this area? Send us a message and we will put it on the map.</p>
+        </div>
+      ) : (
+        <ul className="place-list">
+          {places.map((place) => {
+            const open = isOpenAt(place.hours, new Date());
+            const status = open === null ? null : open ? "Open now" : nextOpenLabel(place.hours, new Date());
+            return (
+              <li key={place.id}>
+                <button type="button" onClick={() => onSelect(place)}>
+                  <span className="place-name">
+                    <span
+                      className="place-dot"
+                      style={{ background: categoryById(place.category).color }}
+                      aria-hidden="true"
+                    />
+                    {place.name}
+                    {place.owner_claimed ? <span title="Listed by owner">✓</span> : null}
+                  </span>
+                  <span className="place-meta">
+                    {categoryLabel(place.category)} · {formatPrice(place.price_min, place.price_max, place.price_unit)}
+                  </span>
+                  <span className="place-meta">
+                    {status ?? ""}
+                    {place.distance_m != null ? " · " + (place.distance_m / 1000).toFixed(1) + " km" : ""}
+                  </span>
+                  {place.landmark ? <span className="place-meta">{place.landmark}</span> : null}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </>
   );
+}
 ```
 
+The note sits above both branches, so the admission survives the filters
+emptying the list. The number comes from the constant, so the sentence and the
+query cannot drift apart.
+
+The component needs the limit, so import it with the type it already imports:
+
+```ts
+import { NEARBY_PLACE_LIMIT, type NearbyPlace } from "../../lib/supabase/places";
+```
 - [ ] **Step 5: Style the note**
 
 In `src/app/globals.css`, next to the other `.place-list` rules, add:
