@@ -27,6 +27,8 @@ interface Window {
 
 const windows = new Map<string, Window>();
 const placeWindows = new Map<string, Window>();
+/** The places a connection has spent allowance on, so a reset can clear them. */
+const connectionPlaces = new Map<string, Set<string>>();
 
 /** How many reviews this connection has sent inside the current window. */
 export function reviewCount(key: string, now: number = Date.now()): number {
@@ -37,35 +39,54 @@ export function reviewCount(key: string, now: number = Date.now()): number {
 }
 
 /** How many reviews this connection has sent on this place today. */
-export function placeReviewCount(placeKey: string, now: number = Date.now()): number {
-  const window = placeWindows.get(placeKey);
+export function placeReviewCount(key: string, placeId: string, now: number = Date.now()): number {
+  const window = placeWindows.get(placeWindowKey(key, placeId));
   if (!window) return 0;
   if (now - window.startedAt >= REVIEW_PLACE_WINDOW_MS) return 0;
   return window.count;
 }
 
 /** Whether this connection has room left in either window. */
-export function isReviewAllowed(key: string, placeKey: string, now: number = Date.now()): boolean {
+export function isReviewAllowed(key: string, placeId: string, now: number = Date.now()): boolean {
   return (
     reviewCount(key, now) < REVIEW_MAX_PER_WINDOW &&
-    placeReviewCount(placeKey, now) < REVIEW_MAX_PER_PLACE_PER_DAY
+    placeReviewCount(key, placeId, now) < REVIEW_MAX_PER_PLACE_PER_DAY
   );
 }
 
 /** Count a review against the connection and against the place. */
-export function recordReview(key: string, placeKey: string, now: number = Date.now()): void {
+export function recordReview(key: string, placeId: string, now: number = Date.now()): void {
   count(windows, key, REVIEW_WINDOW_MS, now);
-  count(placeWindows, placeKey, REVIEW_PLACE_WINDOW_MS, now);
+  count(placeWindows, placeWindowKey(key, placeId), REVIEW_PLACE_WINDOW_MS, now);
+  const places = connectionPlaces.get(key) ?? new Set<string>();
+  places.add(placeId);
+  connectionPlaces.set(key, places);
 }
 
-/** Forget the counters. Used by the tests. */
+/**
+ * Forget the counters.
+ *
+ * A connection's own counter and the counters of the places it has spent
+ * allowance on are cleared together. Clearing one and not the other would
+ * leave a connection blocked by a review the reset was meant to forget.
+ */
 export function clearReviews(key?: string): void {
   if (key === undefined) {
     windows.clear();
     placeWindows.clear();
+    connectionPlaces.clear();
     return;
   }
   windows.delete(key);
+  for (const placeId of connectionPlaces.get(key) ?? []) {
+    placeWindows.delete(placeWindowKey(key, placeId));
+  }
+  connectionPlaces.delete(key);
+}
+
+/** The key a place window is stored under, so one connection cannot spend another's. */
+function placeWindowKey(key: string, placeId: string): string {
+  return key + ":" + placeId;
 }
 
 /** Count one against a window and forget the windows that are over. */
