@@ -31,8 +31,14 @@ interface Props {
   /** The province the map is showing. The country is split into one archive per province. */
   provinceId: string;
   onSelect: (place: NearbyPlace) => void;
-  /** Called once the map has settled on a new centre, so the query can follow it. */
-  onMove?: (centre: { lat: number; lng: number }) => void;
+  /**
+   * Called once the map has settled, so the query can follow it.
+   *
+   * The zoom comes with the centre. A map that is not asked for its zoom
+   * keeps a stale one, and a stale zoom yanks the map back to where it was
+   * every time the visitor pans.
+   */
+  onMove?: (view: { lat: number; lng: number; zoom: number }) => void;
 }
 
 /**
@@ -111,7 +117,11 @@ export function NearuMap({ places, center, zoom, provinceId, onSelect, onMove }:
     // places around where the visitor is looking.
     instance.on("moveend", () => {
       const centre = instance.getCenter();
-      onMoveRef.current?.({ lat: centre.lat, lng: centre.lng });
+      onMoveRef.current?.({
+        lat: centre.lat,
+        lng: centre.lng,
+        zoom: instance.getZoom()
+      });
     });
 
     // The style loads asynchronously, and only a loaded style accepts new sources and layers.
@@ -186,20 +196,21 @@ export function NearuMap({ places, center, zoom, provinceId, onSelect, onMove }:
   useEffect(() => {
     const instance = map.current;
     if (!instance) return;
-    // The map reports where it is looking, so a centre that is already the
-    // centre is not a place to fly to.
+    // The map reports where it is looking, so a view that is already the view
+    // is not a place to fly to. Without this the map and the query chase
+    // each other.
     const current = instance.getCenter();
-    if (
+    const sameCentre =
       Math.abs(current.lat - center.lat) < 0.0005 &&
-      Math.abs(current.lng - center.lng) < 0.0005
-    ) {
-      return;
-    }
+      Math.abs(current.lng - center.lng) < 0.0005;
+    const wantedZoom = zoom ?? instance.getZoom();
+    const sameZoom = Math.abs(instance.getZoom() - wantedZoom) < 0.01;
+    if (sameCentre && sameZoom) return;
     // The map moves to a place, so it flies there rather than jumping. A
     // province is wide and a city is not, so the zoom travels with it.
     instance.flyTo({
       center: [center.lng, center.lat],
-      zoom: zoom ?? instance.getZoom(),
+      zoom: wantedZoom,
       duration: 900
     });
   }, [center.lat, center.lng, zoom]);

@@ -95,14 +95,15 @@ export function HomeClient() {
     [position, zoom]
   );
 
-  const handleMove = useCallback((centre: { lat: number; lng: number }) => {
-    // A centre that has barely moved is not a new centre, and saying so keeps
+  const handleMove = useCallback((view: { lat: number; lng: number; zoom: number }) => {
+    // A view that has barely moved is not a new view, and saying so keeps
     // the query from running again for nothing.
     setPosition((current) =>
-      Math.abs(current.lat - centre.lat) < 0.0005 && Math.abs(current.lng - centre.lng) < 0.0005
+      Math.abs(current.lat - view.lat) < 0.0005 && Math.abs(current.lng - view.lng) < 0.0005
         ? current
-        : centre
+        : { lat: view.lat, lng: view.lng }
     );
+    setZoom((current) => (Math.abs(current - view.zoom) < 0.01 ? current : view.zoom));
   }, []);
 
   // A province is chosen instead of a point, so the map flies to the capital
