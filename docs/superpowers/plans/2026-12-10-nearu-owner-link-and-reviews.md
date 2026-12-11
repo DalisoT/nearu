@@ -165,7 +165,16 @@ create policy "live reviews are public"
     where p.id = place_id and p.status = 'live'
   ));
 
-grant select on public.reviews to anon, authenticated;
+-- The table is read through named columns, so the key that says a review
+-- belongs to a connection is not one of them.
+revoke select on public.reviews from anon, authenticated;
+grant select (id, place_id, rating, body, author, status, owner_reply, owner_replied_at, disputed_at, created_at, updated_at)
+  on public.reviews to anon, authenticated;
+
+-- A visitor may read a review and may not write one. The write goes through
+-- the server, so the table itself is closed to anybody holding the anon key.
+revoke insert, update, delete on public.reviews from anon, authenticated;
+
 grant all on public.reviews to service_role;
 
 --- The places query carries the rating now.
