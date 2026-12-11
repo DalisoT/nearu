@@ -31,6 +31,8 @@ interface Props {
   /** The province the map is showing. The country is split into one archive per province. */
   provinceId: string;
   onSelect: (place: NearbyPlace) => void;
+  /** Called once the map has settled on a new centre, so the query can follow it. */
+  onMove?: (centre: { lat: number; lng: number }) => void;
 }
 
 /**
@@ -70,7 +72,7 @@ function nearuStyleFor(host: string): maplibregl.StyleSpecification {
   };
 }
 
-export function NearuMap({ places, center, zoom, provinceId, onSelect }: Props) {
+export function NearuMap({ places, center, zoom, provinceId, onSelect, onMove }: Props) {
   const container = useRef<HTMLDivElement | null>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const latest = useRef({ places, onSelect });
@@ -80,6 +82,11 @@ export function NearuMap({ places, center, zoom, provinceId, onSelect }: Props) 
   useEffect(() => {
     latest.current = { places, onSelect };
   }, [places, onSelect]);
+
+  const onMoveRef = useRef(onMove);
+  useEffect(() => {
+    onMoveRef.current = onMove;
+  }, [onMove]);
 
   // The map is made for one province.
   //
@@ -99,6 +106,13 @@ export function NearuMap({ places, center, zoom, provinceId, onSelect }: Props) 
       attributionControl: false
     });
     instance.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
+
+    // The map says where it settled, so the places that are fetched are the
+    // places around where the visitor is looking.
+    instance.on("moveend", () => {
+      const centre = instance.getCenter();
+      onMoveRef.current?.({ lat: centre.lat, lng: centre.lng });
+    });
 
     // The style loads asynchronously, and only a loaded style accepts new sources and layers.
     instance.on("style.load", () => {
@@ -172,6 +186,15 @@ export function NearuMap({ places, center, zoom, provinceId, onSelect }: Props) 
   useEffect(() => {
     const instance = map.current;
     if (!instance) return;
+    // The map reports where it is looking, so a centre that is already the
+    // centre is not a place to fly to.
+    const current = instance.getCenter();
+    if (
+      Math.abs(current.lat - center.lat) < 0.0005 &&
+      Math.abs(current.lng - center.lng) < 0.0005
+    ) {
+      return;
+    }
     // The map moves to a place, so it flies there rather than jumping. A
     // province is wide and a city is not, so the zoom travels with it.
     instance.flyTo({

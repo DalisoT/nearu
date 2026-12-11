@@ -95,6 +95,16 @@ export function HomeClient() {
     [position, zoom]
   );
 
+  const handleMove = useCallback((centre: { lat: number; lng: number }) => {
+    // A centre that has barely moved is not a new centre, and saying so keeps
+    // the query from running again for nothing.
+    setPosition((current) =>
+      Math.abs(current.lat - centre.lat) < 0.0005 && Math.abs(current.lng - centre.lng) < 0.0005
+        ? current
+        : centre
+    );
+  }, []);
+
   // A province is chosen instead of a point, so the map flies to the capital
   // and the search opens up far enough to reach most of the province.
   const pickProvince = useCallback((picked: Province) => {
@@ -113,7 +123,14 @@ export function HomeClient() {
   return (
     <main className="home">
       <div className="map-wrap">
-        <NearuMap places={places} center={position} zoom={zoom} provinceId={provinceId} onSelect={handleSelect} />
+        <NearuMap
+          places={places}
+          center={position}
+          zoom={zoom}
+          provinceId={provinceId}
+          onSelect={handleSelect}
+          onMove={handleMove}
+        />
       </div>
       <section className="panel">
         <h1>What&apos;s around you</h1>
