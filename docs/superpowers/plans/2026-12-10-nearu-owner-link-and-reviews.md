@@ -206,7 +206,7 @@ returns table (
 language sql
 stable
 security invoker
-as $$
+as $fn$
   select
     p.id,
     p.slug,
@@ -228,38 +228,31 @@ as $$
     p.rating_sum,
     p.rating_count,
     st_distance(
-      st_setsrid(st_makepoint(p.lng, p.lat), 4326)::geography,
-      st_setsrid(st_makepoint(p_lng, p_lat), 4326)::geography
+      (st_setsrid(st_makepoint(p.lng, p.lat), 4326))::geography,
+      (st_setsrid(st_makepoint(p_lng, p_lat), 4326))::geography
     ) as distance_m
   from public.places p
   where p.status = 'live'
     and st_dwithin(
-      st_setsrid(st_makepoint(p.lng, p.lat), 4326)::geography,
-      st_setsrid(st_makepoint(p_lng, p_lat), 4326)::geography,
-      p_radius_m
+      (st_setsrid(st_makepoint(p.lng, p.lat), 4326))::geography,
+      (st_setsrid(st_makepoint(p_lng, p_lat), 4326))::geography,
+      least(greatest(coalesce(p_radius_m, 5000), 1), 300000)
     )
     and (p_categories is null or p.category = any (p_categories))
-    and (
-      p_query is null
-      or p.name ilike '%' || p_query || '%'
-      or p.landmark ilike '%' || p_query || '%'
-      or p.area ilike '%' || p_query || '%'
-    )
-  order by distance_m
+    and (p_query is null or p.name ilike '%' || p_query || '%')
+  order by distance_m asc
   limit p_limit;
-$$;
+$fn$;
 ~~~
 
-- [ ] **Step 2: Check the body of the old function matches the one above**
+- [ ] **Step 2: Check the body against the one that is already running**
 
-Open `supabase/migrations/202612030006_national.sql` and read the body of
-`public.nearby_places`. The body above was written from memory of the shape
-and the running function. Copy the body from the migration that is there and
-change only the two added columns and the two added lines in the select.
-
-If the body differs, the migration in this task is wrong and the difference
-has to be settled before the operator pastes anything.
-
+The function above is the one from
+`supabase/migrations/202612030006_national.sql` with two columns added to
+the list and two lines added to the select. Everything else, including the
+clamp on the radius, is copied exactly. Read the two side by side before
+the operator pastes anything: a change to the clamp would let one call
+scan the whole country.
 - [ ] **Step 3: Regenerate the bundle**
 
 The bundle is one file for the whole schema. Run:
