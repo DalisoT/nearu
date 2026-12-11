@@ -531,7 +531,12 @@ git commit -m 'feat: the rules a review is held to'
 
 **Interfaces:**
 - Consumes: nothing.
-- Produces: `REVIEW_WINDOW_MS`, `REVIEW_MAX_PER_WINDOW`, `REVIEW_PLACE_WINDOW_MS`, `REVIEW_MAX_PER_PLACE_PER_DAY`, `reviewCount(key, now?)`, `placeReviewCount(placeKey, now?)`, `isReviewAllowed(key, placeKey, now?)`, `recordReview(key, placeKey, now?)`, `clearReviews(key?)`.
+- Produces: `REVIEW_WINDOW_MS`, `REVIEW_MAX_PER_WINDOW`, `REVIEW_PLACE_WINDOW_MS`, `REVIEW_MAX_PER_PLACE_PER_DAY`, `reviewCount(key, now?)`, `placeReviewCount(key, placeId, now?)`, `isReviewAllowed(key, placeId, now?)`, `recordReview(key, placeId, now?)`, `clearReviews(key?)`.
+
+The place window is built inside the module, out of the connection and the
+place. A caller that forgets to namespace the key would otherwise let one
+connection spend another connection's allowance on the same place, and the
+module would not stop it.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -546,6 +551,7 @@ import {
   REVIEW_WINDOW_MS,
   clearReviews,
   isReviewAllowed,
+  placeReviewCount,
   recordReview,
   reviewCount
 } from "../../src/lib/review-rate-limit";
@@ -554,36 +560,70 @@ describe("the review allowance", () => {
   beforeEach(() => clearReviews());
 
   it("lets a visitor send a review", () => {
-    expect(isReviewAllowed("addr-1", "addr-1:place-1")).toBe(true);
-    recordReview("addr-1", "addr-1:place-1");
+    expect(isReviewAllowed("addr-1", "place-1")).toBe(true);
+    recordReview("addr-1", "place-1");
     expect(reviewCount("addr-1")).toBe(1);
+    expect(placeReviewCount("addr-1", "place-1")).toBe(1);
   });
 
   it("stops one connection after the allowance in an hour", () => {
-    for (let i = 0; i < REVIEW_MAX_PER_WINDOW; i++) recordReview("addr-1", "addr-1:place-" + i);
-    expect(isReviewAllowed("addr-1", "addr-1:place-9")).toBe(false);
+    for (let i = 0; i < REVIEW_MAX_PER_WINDOW; i++) recordReview("addr-1", "place-" + i);
+    expect(isReviewAllowed("addr-1", "place-99")).toBe(false);
   });
 
   it("starts the allowance again after the hour", () => {
     const now = Date.now();
-    recordReview("addr-1", "addr-1:place-1", now);
-    expect(isReviewAllowed("addr-1", "addr-1:place-2", now + REVIEW_WINDOW_MS + 1)).toBe(true);
+    for (let i = 0; i < REVIEW_MAX_PER_WINDOW; i++) recordReview("addr-1", "place-" + i, now);
+    expect(isReviewAllowed("addr-1", "place-99", now)).toBe(false);
+    expect(isReviewAllowed("addr-1", "place-99", now + REVIEW_WINDOW_MS + 1)).toBe(true);
   });
 
   it("stops one connection on one place after three a day", () => {
-    for (let i = 0; i < REVIEW_MAX_PER_PLACE_PER_DAY; i++) recordReview("addr-1", "addr-1:place-1");
-    expect(isReviewAllowed("addr-1", "addr-1:place-1")).toBe(false);
+    for (let i = 0; i < REVIEW_MAX_PER_PLACE_PER_DAY; i++) recordReview("addr-1", "place-1");
+    expect(isReviewAllowed("addr-1", "place-1")).toBe(false);
   });
 
   it("still lets the same connection rate another place", () => {
-    for (let i = 0; i < REVIEW_MAX_PER_PLACE_PER_DAY; i++) recordReview("addr-1", "addr-1:place-1");
-    expect(isReviewAllowed("addr-1", "addr-1:place-2")).toBe(true);
+    for (let i = 0; i < REVIEW_MAX_PER_PLACE_PER_DAY; i++) recordReview("addr-1", "place-1");
+    expect(isReviewAllowed("addr-1", "place-2")).toBe(true);
   });
 
   it("starts the day again after the day is over", () => {
     const now = Date.now();
-    for (let i = 0; i < REVIEW_MAX_PER_PLACE_PER_DAY; i++) recordReview("addr-1", "addr-1:place-1", now);
-    expect(isReviewAllowed("addr-1", "addr-1:place-1", now + REVIEW_PLACE_WINDOW_MS + 1)).toBe(true);
+    for (let i = 0; i < REVIEW_MAX_PER_PLACE_PER_DAY; i++) recordReview("addr-1", "place-1", now);
+    expect(isReviewAllowed("addr-1", "place-1", now + REVIEW_PLACE_WINDOW_MS + 1)).toBe(true);
+  });
+
+  it("does not let one connection spend another one's allowance on a place", () => {
+    for (let i = 0; i < REVIEW_MAX_PER_PLACE_PER_DAY; i++) recordReview("addr-1", "place-1");
+    expect(isReviewAllowed("addr-2", "place-1")).toBe(true);
+  });
+
+  it("pins the allowance", () => {
+    expect(REVIEW_MAX_PER_WINDOW).toBe(10);
+    expect(REVIEW_MAX_PER_PLACE_PER_DAY).toBe(3);
+  });
+
+  it("allows nine and refuses ten in an hour", () => {
+    for (let i = 0; i < REVIEW_MAX_PER_WINDOW - 1; i++) recordReview("addr-1", "place-" + i);
+    expect(isReviewAllowed("addr-1", "place-99")).toBe(true);
+    recordReview("addr-1", "place-99");
+    expect(isReviewAllowed("addr-1", "place-98")).toBe(false);
+  });
+
+  it("allows two and refuses three on one place", () => {
+    for (let i = 0; i < REVIEW_MAX_PER_PLACE_PER_DAY - 1; i++) recordReview("addr-1", "place-1");
+    expect(isReviewAllowed("addr-1", "place-1")).toBe(true);
+    recordReview("addr-1", "place-1");
+    expect(isReviewAllowed("addr-1", "place-1")).toBe(false);
+  });
+
+  it("forgets a connection's counters together", () => {
+    for (let i = 0; i < REVIEW_MAX_PER_PLACE_PER_DAY; i++) recordReview("addr-1", "place-1");
+    clearReviews("addr-1");
+    expect(reviewCount("addr-1")).toBe(0);
+    expect(placeReviewCount("addr-1", "place-1")).toBe(0);
+    expect(isReviewAllowed("addr-1", "place-1")).toBe(true);
   });
 });
 ```
@@ -596,7 +636,7 @@ Expected: FAIL with "Cannot find module '../../src/lib/review-rate-limit'".
 
 - [ ] **Step 3: Write the implementation**
 
-Create `src/lib/review-rate-limit.ts`, shaped like `src/lib/report-rate-limit.ts`:
+Create `src/lib/review-rate-limit.ts`:
 
 ```ts
 /**
@@ -628,6 +668,8 @@ interface Window {
 
 const windows = new Map<string, Window>();
 const placeWindows = new Map<string, Window>();
+/** The places a connection has spent allowance on, so a reset can clear them. */
+const connectionPlaces = new Map<string, Set<string>>();
 
 /** How many reviews this connection has sent inside the current window. */
 export function reviewCount(key: string, now: number = Date.now()): number {
@@ -638,35 +680,54 @@ export function reviewCount(key: string, now: number = Date.now()): number {
 }
 
 /** How many reviews this connection has sent on this place today. */
-export function placeReviewCount(placeKey: string, now: number = Date.now()): number {
-  const window = placeWindows.get(placeKey);
+export function placeReviewCount(key: string, placeId: string, now: number = Date.now()): number {
+  const window = placeWindows.get(placeWindowKey(key, placeId));
   if (!window) return 0;
   if (now - window.startedAt >= REVIEW_PLACE_WINDOW_MS) return 0;
   return window.count;
 }
 
 /** Whether this connection has room left in either window. */
-export function isReviewAllowed(key: string, placeKey: string, now: number = Date.now()): boolean {
+export function isReviewAllowed(key: string, placeId: string, now: number = Date.now()): boolean {
   return (
     reviewCount(key, now) < REVIEW_MAX_PER_WINDOW &&
-    placeReviewCount(placeKey, now) < REVIEW_MAX_PER_PLACE_PER_DAY
+    placeReviewCount(key, placeId, now) < REVIEW_MAX_PER_PLACE_PER_DAY
   );
 }
 
 /** Count a review against the connection and against the place. */
-export function recordReview(key: string, placeKey: string, now: number = Date.now()): void {
+export function recordReview(key: string, placeId: string, now: number = Date.now()): void {
   count(windows, key, REVIEW_WINDOW_MS, now);
-  count(placeWindows, placeKey, REVIEW_PLACE_WINDOW_MS, now);
+  count(placeWindows, placeWindowKey(key, placeId), REVIEW_PLACE_WINDOW_MS, now);
+  const places = connectionPlaces.get(key) ?? new Set<string>();
+  places.add(placeId);
+  connectionPlaces.set(key, places);
 }
 
-/** Forget the counters. Used by the tests. */
+/**
+ * Forget the counters.
+ *
+ * A connection's own counter and the counters of the places it has spent
+ * allowance on are cleared together. Clearing one and not the other would
+ * leave a connection blocked by a review the reset was meant to forget.
+ */
 export function clearReviews(key?: string): void {
   if (key === undefined) {
     windows.clear();
     placeWindows.clear();
+    connectionPlaces.clear();
     return;
   }
   windows.delete(key);
+  for (const placeId of connectionPlaces.get(key) ?? []) {
+    placeWindows.delete(placeWindowKey(key, placeId));
+  }
+  connectionPlaces.delete(key);
+}
+
+/** The key a place window is stored under, so one connection cannot spend another's. */
+function placeWindowKey(key: string, placeId: string): string {
+  return key + ":" + placeId;
 }
 
 /** Count one against a window and forget the windows that are over. */
@@ -687,7 +748,7 @@ function count(store: Map<string, Window>, key: string, length: number, now: num
 
 Run: `cmd.exe /c "cd /d <repo> && npx vitest run tests/unit/review-rate-limit.test.ts"`
 
-Expected: PASS, 6 tests.
+Expected: PASS, 11 tests.
 
 - [ ] **Step 5: Commit**
 
@@ -695,9 +756,6 @@ Expected: PASS, 6 tests.
 git add src/lib/review-rate-limit.ts tests/unit/review-rate-limit.test.ts
 git commit -m 'feat: the allowance for the reviews'
 ```
-
----
-
 ### Task 4: The owner's key
 
 **Files:**
@@ -840,8 +898,7 @@ export async function POST(request: Request) {
     }
     const { placeId, rating, body: text, author } = validated.value;
 
-    const placeKey = address + ":" + placeId;
-    if (!isReviewAllowed(address, placeKey)) {
+    if (!isReviewAllowed(address, placeId)) {
       console.warn("A review was refused, the address has used up its allowance: " + address);
       return NextResponse.json(
         { error: "Too many reviews from this connection. Try again later." },
@@ -889,7 +946,7 @@ export async function POST(request: Request) {
         { status: 500 }
       );
     }
-    recordReview(address, placeKey);
+    recordReview(address, placeId);
 
     const { data: totals } = await admin
       .from("places")
