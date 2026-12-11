@@ -937,12 +937,13 @@ add:
     // The claim itself worked, so it stands. The owner can be given a new
     // link from the admin.
     console.error("The owner link could not be stored: " + ownerError.message);
-    return { ok: true, slug: result.slug, notices: result.notices };
+    return { ok: true, slug: current.slug, notices: built.notices };
   }
-  return { ok: true, slug: result.slug, notices: result.notices, ownerToken };
+  return { ok: true, slug: current.slug, notices: built.notices, ownerToken };
 ```
 
-where `result` is the successful result the function already builds.
+This replaces the line `return { ok: true, slug: current.slug, notices: built.notices };`
+that ends `applyClaim`.
 
 - [ ] **Step 3: Show the link once, with a way to keep it**
 
@@ -1385,7 +1386,25 @@ git commit -m 'feat: the page where the owner answers their reviews'
 - Consumes: `ratingAverage` from `src/lib/reviews`, `createPublicClient` from `src/lib/supabase/public`.
 - Produces: `ReviewPanel` with `placeId`, `reviews` and `rating` props.
 
-- [ ] **Step 1: Read the reviews on the page**
+- [ ] **Step 1b: Carry the rating on the place**
+
+The listing page reads the place through `PLACE_COLUMNS`, so the rating has
+to be on the place before the page can show it. In `src/lib/supabase/places.ts`,
+add to `NearbyPlace`:
+
+```ts
+  rating_sum: number;
+  rating_count: number;
+```
+
+and add to `PLACE_COLUMNS`:
+
+```ts
+  "rating_sum",
+  "rating_count",
+```
+
+- [ ] **Step 2: Read the reviews on the page**
 
 In `src/app/p/[slug]/page.tsx`, read the reviews with the public client and
 show the rating:
@@ -1704,33 +1723,16 @@ git commit -m 'feat: remember the review this device left'
 ### Task 10: The rating in the list on the map
 
 **Files:**
-- Modify: `src/lib/supabase/places.ts`
 - Modify: `src/components/map/PlaceList.tsx`
 
 **Interfaces:**
-- Consumes: `ratingAverage` from `src/lib/reviews`.
-- Produces: `NearbyPlace` gains `rating_sum: number` and `rating_count: number`, and `PLACE_COLUMNS` carries them.
+- Consumes: `ratingAverage` from `src/lib/reviews`, and the rating columns that
+  Task 9 added to `NearbyPlace` and `PLACE_COLUMNS`.
 
 The columns come from the migration in Task 1, which recreated
 `public.nearby_places` with the two rating columns.
 
-- [ ] **Step 1: Carry the rating on the place**
-
-In `src/lib/supabase/places.ts`, add to `NearbyPlace`:
-
-```ts
-  rating_sum: number;
-  rating_count: number;
-```
-
-and add to `PLACE_COLUMNS`:
-
-```ts
-  "rating_sum",
-  "rating_count",
-```
-
-- [ ] **Step 2: Show it in the list**
+- [ ] **Step 1: Show it in the list**
 
 In `src/components/map/PlaceList.tsx`, import `ratingAverage` and show the
 rating under the name:
@@ -1757,7 +1759,7 @@ Expected: the build succeeds.
 - [ ] **Step 4: Commit**
 
 ```
-git add src/lib/supabase/places.ts src/components/map/PlaceList.tsx
+git add src/components/map/PlaceList.tsx
 git commit -m 'feat: show the rating in the list on the map'
 ```
 
@@ -1861,13 +1863,54 @@ In `src/app/globals.css`, add:
 }
 ```
 
-- [ ] **Step 4: Build and check the types**
+- [ ] **Step 4: Let the operator give an owner a new link**
+
+An owner who loses their link needs another one, and the old link has to stop
+working at once.
+
+In `src/app/admin/(protected)/actions.ts`, import the owner token helpers and
+add the action:
+
+```ts
+import { generateOwnerToken, hashOwnerToken } from "../../../lib/owner-token";
+```
+
+```ts
+export async function resetOwnerLink(placeId: string): Promise<ClaimResult> {
+  await requireAdmin();
+  const admin = createAdminClient();
+  const ownerToken = generateOwnerToken();
+  const { error } = await admin
+    .from("places")
+    .update({ owner_token_hash: hashOwnerToken(ownerToken) })
+    .eq("id", placeId);
+  if (error) return { ok: false, error: error.message };
+  const site = readSiteEnv({ NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL });
+  if (!site.ok) {
+    return { ok: false, error: "NEXT_PUBLIC_SITE_URL is not set, so the link cannot be built." };
+  }
+  const { data: place } = await admin.from("places").select("slug").eq("id", placeId).single();
+  const link = site.env.NEXT_PUBLIC_SITE_URL + "/p/" + place.slug + "/manage?t=" + ownerToken;
+  return {
+    ok: true,
+    link,
+    whatsapp: whatsappLink(
+      process.env.NEXT_PUBLIC_NEARU_WHATSAPP ?? "",
+      "Here is your Nearu listing link: " + link
+    )
+  };
+}
+```
+
+and put a button for it in the publish tool, next to the claim link button.
+
+- [ ] **Step 5: Build and check the types**
 
 Run: `cmd.exe /c "cd /d <repo> && npm run build"`
 
 Expected: the build succeeds.
 
-- [ ] **Step 5: Commit**
+- [ ] **Step 6: Commit**
 
 ```
 git add "src/app/admin/(protected)/actions.ts" "src/app/admin/(protected)/reports/page.tsx" src/app/globals.css
