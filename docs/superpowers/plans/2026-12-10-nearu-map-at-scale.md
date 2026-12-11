@@ -443,7 +443,6 @@ In `src/components/map/NearuMap.tsx`, delete the local `placesCollection` functi
 ```ts
 import { placesCollection } from "../../lib/map/places-collection";
 import {
-  CLUSTER_COUNT_LAYER_ID,
   CLUSTER_LAYER_ID,
   CLUSTER_MAX_ZOOM,
   CLUSTER_RADIUS,
@@ -490,9 +489,26 @@ Replace the existing click handler with:
         if (clusterId === undefined || !source) return;
         const geometry = feature.geometry as GeoJSON.Point;
         // The bubble opens up into the places inside it.
-        void source.getClusterExpansionZoom(clusterId).then((zoom) => {
-          instance.easeTo({ center: geometry.coordinates as [number, number], zoom });
-        });
+        //
+        // The promise can be refused. The data behind the map changes when
+        // the filters or the radius change, and that rebuilds the clusters
+        // with new ids, so a click on a bubble that is still on screen can
+        // ask for a cluster that no longer exists. A refusal is logged and
+        // nothing else: the visitor clicks again and the click lands on a
+        // bubble that is still there.
+        void source
+          .getClusterExpansionZoom(clusterId)
+          .then((zoom) => {
+            // The map may have gone while the answer was on its way.
+            if (instance.isRemoved()) return;
+            instance.easeTo({ center: geometry.coordinates as [number, number], zoom });
+          })
+          .catch((error: unknown) => {
+            console.warn(
+              "The bubble could not be opened: " +
+                (error instanceof Error ? error.message : "unknown reason")
+            );
+          });
       });
 ```
 
