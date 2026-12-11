@@ -276,10 +276,36 @@ describe("clusterLayers", () => {
   });
 
   it("groups places that are near each other, and stops at the zoom where they are shown one by one", () => {
-    expect(CLUSTER_RADIUS).toBeGreaterThan(0);
-    expect(CLUSTER_MAX_ZOOM).toBeGreaterThan(9);
+    expect(CLUSTER_RADIUS).toBe(48);
+    expect(CLUSTER_MAX_ZOOM).toBe(13);
   });
 });
+
+describe("the bubble on the map and the bubble in the code", () => {
+  it("are the same size at every count", () => {
+    const layers = clusterLayers();
+    const expression = layers[0].paint?.["circle-radius"];
+    for (const count of [1, 9, 10, 11, 49, 50, 51, 199, 200, 201, 400]) {
+      expect(stepRadius(expression, count)).toBe(clusterRadius(count));
+    }
+  });
+});
+
+/**
+ * What MapLibre's step expression gives for a count.
+ *
+ * The expression is ["step", input, base, stop, value, stop, value], and MapLibre
+ * takes the new value when the count reaches the stop. The map reads the
+ * table and this test reads the expression, so the two are held together.
+ */
+function stepRadius(expression: unknown, count: number): number {
+  const parts = expression as Array<string | number>;
+  let value = parts[2] as number;
+  for (let index = 3; index < parts.length; index += 2) {
+    if (count >= (parts[index] as number)) value = parts[index + 1] as number;
+  }
+  return value;
+}
 ```
 
 - [ ] **Step 2: Run the test to see it fail**
@@ -307,7 +333,7 @@ export const DOT_LAYER_ID = "place-dots";
 
 /** Above this zoom the places are shown one by one. */
 export const CLUSTER_MAX_ZOOM = 13;
-/** How near two places have to be to be counted as one. */
+/** How near two places have to be to be counted as one, in pixels on the screen. */
 export const CLUSTER_RADIUS = 48;
 
 /**
@@ -358,7 +384,10 @@ export function clusterLayers(): MapLayer[] {
       layout: {
         "text-field": ["get", "point_count_abbreviated"],
         "text-font": ["Noto Sans Regular"],
-        "text-size": 12
+        "text-size": 12,
+        // The number on a bubble must not be lost to a label collision with
+        // the place names on the basemap underneath it.
+        "text-allow-overlap": true
       },
       paint: { "text-color": "#FFFFFF" }
     },
@@ -387,7 +416,7 @@ export function clusterLayers(): MapLayer[] {
 
 Run: `cmd.exe /c "cd /d <repo> && npx vitest run tests/unit/map-cluster.test.ts"`
 
-Expected: PASS, 12 tests.
+Expected: PASS, 14 tests.
 
 - [ ] **Step 5: Commit**
 
