@@ -27,8 +27,6 @@ interface Window {
 
 const windows = new Map<string, Window>();
 const placeWindows = new Map<string, Window>();
-/** The places a connection has spent allowance on, so a reset can clear them. */
-const connectionPlaces = new Map<string, Set<string>>();
 
 /** How many reviews this connection has sent inside the current window. */
 export function reviewCount(key: string, now: number = Date.now()): number {
@@ -58,9 +56,6 @@ export function isReviewAllowed(key: string, placeId: string, now: number = Date
 export function recordReview(key: string, placeId: string, now: number = Date.now()): void {
   count(windows, key, REVIEW_WINDOW_MS, now);
   count(placeWindows, placeWindowKey(key, placeId), REVIEW_PLACE_WINDOW_MS, now);
-  const places = connectionPlaces.get(key) ?? new Set<string>();
-  places.add(placeId);
-  connectionPlaces.set(key, places);
 }
 
 /**
@@ -74,14 +69,16 @@ export function clearReviews(key?: string): void {
   if (key === undefined) {
     windows.clear();
     placeWindows.clear();
-    connectionPlaces.clear();
     return;
   }
   windows.delete(key);
-  for (const placeId of connectionPlaces.get(key) ?? []) {
-    placeWindows.delete(placeWindowKey(key, placeId));
+  // The place windows a connection opened are found by their key, so the
+  // module keeps nothing that has to be cleaned up later. A structure that
+  // only grows is a structure that can be used to fill the memory.
+  const prefix = key + ":";
+  for (const placeKey of [...placeWindows.keys()]) {
+    if (placeKey.startsWith(prefix)) placeWindows.delete(placeKey);
   }
-  connectionPlaces.delete(key);
 }
 
 /** The key a place window is stored under, so one connection cannot spend another's. */
