@@ -481,7 +481,7 @@ export function ratingAverage(sum: number, count: number): number | null {
 
 Run: `cmd.exe /c "cd /d <repo> && npx vitest run tests/unit/reviews.test.ts"`
 
-Expected: PASS, 13 tests.
+Expected: PASS, 11 tests.
 
 - [ ] **Step 5: Commit**
 
